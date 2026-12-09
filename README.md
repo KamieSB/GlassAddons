@@ -4,6 +4,8 @@ QoL and dopamine mod for hypixel skyblock mining. Highlights + shows how many bl
 
 Client-side Fabric mod for Minecraft 26.2.
 
+Preview: https://youtu.be/ePWdHVEzhrg
+
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft 26.2 and put [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder.
