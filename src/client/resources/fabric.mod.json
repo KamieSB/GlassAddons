@@ -1,0 +1,28 @@
+{
+	"schemaVersion": 1,
+	"id": "glassaddons",
+	"version": "${version}",
+	"name": "Glass Addons",
+	"description": "QoL and dopamine mod for hypixel skyblock mining. Highlights + shows how many blocks each vein has (Toggle with G). Main feature is custom effects on pristine procs (Coins spilling from the broken block + shows how much coins you got from said vein) to make mining more dopamine inducing. There's also grandma wolf-like combo but for mining blocks, and skill based efficiency meter inspired by devil may cry which will help you know whether you're mining correctly or not. Everything is customisable.",
+	"authors": ["Kamie"],
+	"icon": "assets/glassaddons/icon.png",
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"dev.glassaddons.client.GlassAddonsClient"
+		]
+	},
+	"mixins": [
+		{
+			"config": "glassaddons.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

@@ -1,0 +1,15 @@
+{
+	"schemaVersion": 1,
+	"id": "glassaddons-test",
+	"version": "1.0.0",
+	"name": "Glass Addons Tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"dev.glassaddons.test.GlassAddonsClientTest"
+		]
+	},
+	"depends": {
+		"glassaddons": "*"
+	}
+}

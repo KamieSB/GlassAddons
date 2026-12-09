@@ -1,0 +1,21 @@
+{
+	"required": true,
+	"package": "dev.glassaddons.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ClientLevelMixin",
+		"ParticleAccessor",
+		"QuadParticleGroupMixin",
+		"FontPreparedTextMixin",
+		"FontTextureMixin",
+		"BitmapGlyphUploadMixin",
+		"ContributorNameMixins",
+		"EntityNameTagMixin",
+		"HudMixin",
+		"ScreenEffectRendererMixin",
+		"SoundManagerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

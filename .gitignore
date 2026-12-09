@@ -1,0 +1,22 @@
+# Gradle
+.gradle/
+build/
+out/
+
+# Test/dev game folder (worlds, logs, screenshots)
+run/
+
+# IDEs
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+bin/
+
+# OS
+.DS_Store
+Thumbs.db

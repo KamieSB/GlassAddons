@@ -1,0 +1,6 @@
+{
+	"providers": [
+		{ "type": "bitmap", "file": "glassaddons:font/emoji/dog.png", "ascent": 7, "height": 8, "chars": [""] },
+		{ "type": "bitmap", "file": "glassaddons:font/emoji/cat.png", "ascent": 7, "height": 8, "chars": [""] }
+	]
+}

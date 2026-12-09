@@ -1,0 +1,58 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base {
+	archivesName = 'glass-addons'
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"glassaddons" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "glassaddons-test"
+		enableGameTests = false
+		eula = true
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// MP3 decoding for custom sound packs (LGPL, bundled inside the mod jar as its own jar).
+	implementation "javazoom:jlayer:1.0.1"
+	include "javazoom:jlayer:1.0.1"
+}
+
+// fabric.mod.json lives in the client resources (split source sets), so fill in the version there too.
+tasks.named("processResources", ProcessResources).configure { expandModVersion(it) }
+tasks.named("processClientResources", ProcessResources).configure { expandModVersion(it) }
+
+def expandModVersion(ProcessResources task) {
+	def version = project.version
+	task.inputs.property "version", version
+	task.filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
