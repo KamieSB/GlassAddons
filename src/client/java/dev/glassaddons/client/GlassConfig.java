@@ -38,9 +38,9 @@ public final class GlassConfig {
 
 	public boolean enabled = true;
 	/** Percent, 0-100. */
-	public int fillOpacity = 20;
+	public int fillOpacity = 10;
 	/** Percent, 0-100. */
-	public int outlineOpacity = 100;
+	public int outlineOpacity = 40;
 	/** Tenths of a pixel, 5-60. */
 	public int lineWidth = 20;
 	/** Hard cap on drawn boxes (closest first). */
@@ -54,21 +54,21 @@ public final class GlassConfig {
 	/** Bigger clusters get a deeper shade of their color. */
 	public boolean shadeBySize = true;
 	/** Fade highlights out with distance. */
-	public boolean fade = true;
+	public boolean fade = false;
 	/** Blocks: full strength closer than this. */
-	public int fadeStart = 16;
+	public int fadeStart = 0;
 	/** Blocks: fully faded (and not drawn) beyond this. */
-	public int fadeEnd = 96;
+	public int fadeEnd = 48;
 	/** Blocks: don't highlight anything this close to you (0 = off), so blocks you're mining look normal. */
-	public int hideNear = 5;
+	public int hideNear = 2;
 	/** Only highlight this many nearest veins (same-color groups); 0 = all. */
-	public int nearestVeins = 5;
+	public int nearestVeins = 10;
 	/** Veins with fewer blocks than this aren't highlighted (or counted toward nearestVeins, or pathed to). */
-	public int minVeinSize = 1;
+	public int minVeinSize = 8;
 	/** Stop highlighting a vein once you mine a block from it. */
 	public boolean hideReached = true;
 	/** Blocks: don't draw particles this close to your eyes (0 = off). */
-	public int particleRadius = 2;
+	public int particleRadius = 3;
 	/** Don't draw the frosty powder snow overlay. */
 	public boolean noColdOverlay = true;
 	/** Don't draw the flames over your screen while burning. */
@@ -84,41 +84,34 @@ public final class GlassConfig {
 	public java.util.Map<String, String> contributorNames = new java.util.HashMap<>();
 	/** Last seen Hypixel rank "+" color code per contributor UUID (picks their name's look). */
 	public java.util.Map<String, String> contributorPlus = new java.util.HashMap<>();
-	/** Highlight armor stands wearing a chestplate (Lapis / Tungsten / Umber corpses). */
-	public boolean corpseFinder = true;
-	/** What pathfinding leads to: 0 off, 1 corpses, 2 veins, 3 both (see {@link PathFinder}). */
+	/** What pathfinding leads to: 0 off, 2 veins (see {@link PathFinder}). */
 	public int pathTarget = 0;
 	/** Path digging: 0 = never dig, 1 = avoid digging (prefer open routes), 2 = allowed. */
-	public int pathDigging = 1;
-	/** Per corpse type: 0 = ignored entirely, 1 = highlight only, 2 = highlight + pathfind. */
-	public int corpseLapis = 2;
-	public int corpseTungsten = 2;
-	public int corpseUmber = 2;
-	public int corpseOther = 1;
+	public int pathDigging = 0;
 	/** Fun: coin burst + sounds on PRISTINE! procs. */
 	public boolean funPristine = true;
 	public boolean funSounds = true;
 	public boolean funText = true;
 	/** Percent, 0-100. */
-	public int funVolume = 70;
+	public int funVolume = 100;
 	/** Each proc soon after the last plays its sounds higher. */
 	public boolean procPitch = true;
 	/** Pitch added per consecutive proc, in percent. */
-	public int procPitchStep = 6;
+	public int procPitchStep = 8;
 	/** Highest pitch boost, in percent (100 = an octave up). */
-	public int procPitchMax = 60;
+	public int procPitchMax = 70;
 	/** A proc more than this many seconds after the last one starts again at normal pitch. */
 	public int procPitchWindow = 20;
 	/** What counts as "in a row": 0 = within the reset time, 1 = back-to-back gemstones (no proc-less gem between). */
-	public int procPitchMode = 0;
+	public int procPitchMode = 1;
 	/** Back-to-back: gemstones without a proc allowed between two procs before it resets (0 = strict). */
 	public int procPitchMisses = 0;
 	/** 0 Classic, 1 Arcade, 2 Chimes, 3 Casino. */
-	public int funSoundProfile = 0;
+	public int funSoundProfile = 4;
 	/** Look preset: 0 Gems &amp; Coins, 1 Coin Rain, 2 Crystals, 3 Blocky (see PristineFx.LOOKS). */
-	public int funLook = 0;
+	public int funLook = 3;
 	/** Coins: 0 Classic (crossed boxes), 1 Round 3D. */
-	public int funCoinStyle = 0;
+	public int funCoinStyle = 1;
 	/** Coin hue shift in degrees (0 = gold). */
 	public int funCoinHue = 0;
 	/** Percent. */
@@ -142,8 +135,8 @@ public final class GlassConfig {
 	/** Show the tracker even before anything was counted. */
 	public boolean trackerAlways = false;
 	/** Tracker position, top-left corner as a fraction of the screen. */
-	public float trackerX = 0.01f;
-	public float trackerY = 0.3f;
+	public float trackerX = 0f;
+	public float trackerY = 0.584f;
 	public float trackerScale = 1f;
 	/** Tracker counts: procCounts[1..5] = 1x..5x+ procs. */
 	public int[] procCounts = new int[6];
@@ -157,17 +150,17 @@ public final class GlassConfig {
 	public int comboTimeout = 6;
 	public boolean comboHud = true;
 	/** Combo meter look: 0 Classic (style meter), 1 Counter (big bouncing number). */
-	public int comboMeterStyle = 0;
+	public int comboMeterStyle = 1;
 	/** Milestone popups float in the world above the block (else on screen). */
 	public boolean comboWorld = true;
 	/** Only blocks count toward the combo; procs just fill the style meter. */
-	public boolean comboBlocksOnly = false;
+	public boolean comboBlocksOnly = true;
 	/** 0 = match the Fun sound profile, 1..4 = Classic, Arcade, Chimes, Casino. */
 	public int comboSoundProfile = 0;
 	/** Popup text hue in degrees, 0 = automatic colors. */
 	public int comboTextHue = 0;
 	/** Popup text size, percent. */
-	public int comboTextSize = 100;
+	public int comboTextSize = 180;
 	/** Popups get bigger the higher the combo. */
 	public boolean comboTextGrow = true;
 	/** Rainbow popup text: 0 off, 1 flowing, 2 cycling, 3 sparkle (see ComboFx.RAINBOW_MODES). */
@@ -177,18 +170,18 @@ public final class GlassConfig {
 	/** How far apart in color neighboring letters are, percent. */
 	public int comboRainbowSpread = 100;
 	/** Combo popup duration, percent. */
-	public int comboDuration = 100;
+	public int comboDuration = 200;
 	/** Pristine coin text: hue (0 = automatic), size %, duration %, rainbow mode/speed/spread. */
 	public int funTextHue = 0;
-	public int funTextSize = 100;
-	public int funTextDuration = 100;
+	public int funTextSize = 130;
+	public int funTextDuration = 130;
 	public int funRainbow = 0;
 	public int funRainbowSpeed = 100;
 	public int funRainbowSpread = 100;
 	/** Rainbow border around the combo meter while a mining ability (Mining Speed Boost, ...) is active. */
 	public boolean comboAbilityBorder = true;
-	public float comboX = 1.0f;
-	public float comboY = 0.45f;
+	public float comboX = 0.432f;
+	public float comboY = 0.068f;
 	public float comboScale = 1f;
 	/** Highest combo ever (kept until reset). */
 	public int comboBest = 0;
@@ -200,14 +193,14 @@ public final class GlassConfig {
 	/** Mining speed set by hand; 0 = read it from the tab list. */
 	public int styleSpeed = 0;
 	/** Efficiency is measured over this many seconds; 0 = the whole session. */
-	public int styleWindow = 60;
+	public int styleWindow = 0;
 	/** A session ends after this many seconds without mining. */
-	public int styleSessionEnd = 30;
+	public int styleSessionEnd = 90;
 	/** Your own rank words, comma separated (empty = default). */
 	public String styleRankNames = "";
-	public float styleX = 0.82f;
-	public float styleY = 0.06f;
-	public float styleScale = 1f;
+	public float styleX = 0.587f;
+	public float styleY = 0.164f;
+	public float styleScale = 0.9f;
 	/** Best session's points. */
 	public long styleBest = 0;
 	/** One finished style session (for the history screen). */
@@ -226,25 +219,6 @@ public final class GlassConfig {
 	/** Learned real break time per block, as a ratio to the formula time (lag included). */
 	public java.util.Map<String, Double> styleLearned = new java.util.HashMap<>();
 	public List<BlockEntry> blocks = new ArrayList<>();
-
-	/** Mode for a corpse type ("Lapis", "Tungsten", "Umber", anything else = other). */
-	public int corpseMode(String type) {
-		return switch (type) {
-			case "Lapis" -> corpseLapis;
-			case "Tungsten" -> corpseTungsten;
-			case "Umber" -> corpseUmber;
-			default -> corpseOther;
-		};
-	}
-
-	public void setCorpseMode(String type, int mode) {
-		switch (type) {
-			case "Lapis" -> corpseLapis = mode;
-			case "Tungsten" -> corpseTungsten = mode;
-			case "Umber" -> corpseUmber = mode;
-			default -> corpseOther = mode;
-		}
-	}
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("glassaddons.json");
@@ -345,13 +319,8 @@ public final class GlassConfig {
 		funRainbow = Math.clamp(funRainbow, 0, ComboFx.RAINBOW_MODES.length - 1);
 		funRainbowSpeed = Math.clamp(funRainbowSpeed, 10, 400);
 		funRainbowSpread = Math.clamp(funRainbowSpread, 0, 300);
-		corpseLapis = Math.clamp(corpseLapis, 0, 2);
-		corpseTungsten = Math.clamp(corpseTungsten, 0, 2);
-		corpseUmber = Math.clamp(corpseUmber, 0, 2);
-		corpseOther = Math.clamp(corpseOther, 0, 2);
-		// No corpse finder; the path only leads to veins.
-		corpseFinder = false;
-		pathTarget = pathTarget == PathFinder.OFF || pathTarget == PathFinder.CORPSES ? PathFinder.OFF : PathFinder.VEINS;
+		// The path only leads to veins.
+		pathTarget = pathTarget >= PathFinder.VEINS ? PathFinder.VEINS : PathFinder.OFF;
 		boolean[] sb = new boolean[StyleFx.CATEGORIES.length];
 		sb[0] = true;
 		if (styleBlocks != null) System.arraycopy(styleBlocks, 0, sb, 0, Math.min(sb.length, styleBlocks.length));
@@ -401,7 +370,6 @@ public final class GlassConfig {
 		mineshaftMessage = d.mineshaftMessage;
 		mineshaftText = d.mineshaftText;
 		contributorCosmetics = d.contributorCosmetics;
-		corpseFinder = d.corpseFinder;
 		pathTarget = d.pathTarget;
 		pathDigging = d.pathDigging;
 		funPristine = d.funPristine;
@@ -448,10 +416,6 @@ public final class GlassConfig {
 		funRainbowSpeed = d.funRainbowSpeed;
 		funRainbowSpread = d.funRainbowSpread;
 		comboAbilityBorder = d.comboAbilityBorder;
-		corpseLapis = d.corpseLapis;
-		corpseTungsten = d.corpseTungsten;
-		corpseUmber = d.corpseUmber;
-		corpseOther = d.corpseOther;
 		styleEnabled = d.styleEnabled;
 		styleSounds = d.styleSounds;
 		styleBlocks = d.styleBlocks;
@@ -493,10 +457,9 @@ public final class GlassConfig {
 		"quartz_block",
 	};
 
-	/** On by default: gemstones plus Umber and Tungsten. Everything else is in the list but off. */
+	/** On by default: every gemstone. Everything else is in the list but off. */
 	private static boolean onByDefault(String path) {
-		return path.contains("stained_glass") || path.equals("terracotta") || path.equals("brown_terracotta")
-				|| path.contains("red_sandstone") || path.startsWith("cobblestone") || path.equals("clay");
+		return path.contains("stained_glass");
 	}
 
 	public static List<BlockEntry> defaultBlocks() {

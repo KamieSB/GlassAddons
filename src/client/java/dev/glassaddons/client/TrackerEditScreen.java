@@ -1,5 +1,7 @@
 package dev.glassaddons.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -30,16 +32,16 @@ public final class TrackerEditScreen extends Screen {
 	protected void init() {
 		int w = 100;
 		addRenderableWidget(Button.builder(Component.literal("Reset positions"), b -> {
-					GlassConfig cfg = GlassConfig.get();
-					cfg.trackerX = 0.01f;
-					cfg.trackerY = 0.3f;
-					cfg.trackerScale = 1f;
-					cfg.comboX = 1.0f;
-					cfg.comboY = 0.45f;
-					cfg.comboScale = 1f;
-					cfg.styleX = 0.82f;
-					cfg.styleY = 0.06f;
-					cfg.styleScale = 1f;
+					GlassConfig cfg = GlassConfig.get(), d = new GlassConfig();
+					cfg.trackerX = d.trackerX;
+					cfg.trackerY = d.trackerY;
+					cfg.trackerScale = d.trackerScale;
+					cfg.comboX = d.comboX;
+					cfg.comboY = d.comboY;
+					cfg.comboScale = d.comboScale;
+					cfg.styleX = d.styleX;
+					cfg.styleY = d.styleY;
+					cfg.styleScale = d.styleScale;
 				})
 				.bounds(width / 2 - w - 2, height - 26, w, 20).build());
 		addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
@@ -135,12 +137,12 @@ public final class TrackerEditScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
 		if (super.mouseClicked(e, doubleClick)) return true;
 		int h = handleAt(e.x(), e.y());
-		if (e.button() == 0 && h >= 0) {
+		if (e.button() == InputConstants.MOUSE_BUTTON_LEFT && h >= 0) {
 			startResize(h);
 			return true;
 		}
 		int b = boxAt(e.x(), e.y());
-		if (e.button() == 0 && b >= 0) {
+		if (e.button() == InputConstants.MOUSE_BUTTON_LEFT && b >= 0) {
 			int[] p = pos(b);
 			dragging = b;
 			grabX = e.x() - p[0];

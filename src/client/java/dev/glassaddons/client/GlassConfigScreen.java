@@ -870,7 +870,7 @@ public final class GlassConfigScreen extends Screen {
 			java.nio.file.Files.createDirectories(dir);
 		} catch (java.io.IOException ignored) {
 		}
-		net.minecraft.util.Util.getPlatform().openPath(dir);
+		com.mojang.blaze3d.Blaze3D.openPath(dir);
 	}
 
 	// ---------------------------------------------------------------- help

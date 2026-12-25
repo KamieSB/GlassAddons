@@ -9,8 +9,8 @@ import org.spongepowered.asm.mixin.injection.At;
 /** "Disable fire overlay": don't draw the flames over your screen while you're burning. */
 @Mixin(ScreenEffectRenderer.class)
 public abstract class ScreenEffectRendererMixin {
-	@ModifyExpressionValue(method = "submit", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/player/LocalPlayer;isOnFire()Z"))
+	@ModifyExpressionValue(method = "submit", at = @At(value = "FIELD",
+			target = "Lnet/minecraft/client/renderer/state/level/PlayerRenderState;isOnFire:Z"))
 	private boolean glassaddons$noFireOverlay(boolean onFire) {
 		GlassConfig cfg = GlassConfig.get();
 		return onFire && !(cfg.enabled && cfg.noFireOverlay);

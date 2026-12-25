@@ -24,7 +24,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -60,7 +59,7 @@ public final class GlassAddonsClient implements ClientModInitializer {
 		KeyMapping.Category category = KeyMapping.Category.register(
 				Identifier.fromNamespaceAndPath("glassaddons", "main"));
 		toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.glassaddons.toggle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, category));
+				"key.glassaddons.toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_G, category));
 
 		ClientChunkEvents.CHUNK_LOAD.register(GlassTracker::onChunkLoad);
 		ClientChunkEvents.CHUNK_UNLOAD.register(GlassTracker::onChunkUnload);
