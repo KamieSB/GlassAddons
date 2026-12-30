@@ -11,16 +11,57 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Fixed SkyBlock block list, no corpse finder, no block adding. */
+/** Fixed SkyBlock block list, no block adding. */
 public class GlassAddonsClientTest implements FabricClientGameTest {
 	private static final Logger LOG = LoggerFactory.getLogger("glassaddons-test");
+
+	/** Defaults, but small veins and Umber / Tungsten / all gemstones are highlighted too (what the tests build). */
+	static void testSettings() {
+		GlassConfig cfg = GlassConfig.get();
+		cfg.resetToDefaults();
+		cfg.minVeinSize = 1;
+		cfg.nearestVeins = 5;
+		for (GlassConfig.BlockEntry e : cfg.blocks)
+			e.enabled = java.util.Set.of("Gemstones", "Umber", "Tungsten").contains(GlassConfig.groupOf(e.id));
+		GlassAddonsClient.onBlockListChanged();
+	}
+
+	/** The config file a new player gets: the shipped look, no settings from other builds, nobody's stats. */
+	static void freshInstall(ClientGameTestContext ctx) {
+		String problems = ctx.computeOnClient(mc -> {
+			StringBuilder sb = new StringBuilder();
+			String json;
+			try {
+				json = java.nio.file.Files.readString(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("glassaddons.json"));
+			} catch (java.io.IOException e) {
+				return "no config file";
+			}
+			var o = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+			for (String key : o.keySet())
+				if (key.toLowerCase().matches(".*(corpse|chatimage|shaftmob|hitbox).*")) sb.append("has " + key + ";");
+			String[][] want = {{"fillOpacity", "10"}, {"outlineOpacity", "40"}, {"fade", "false"}, {"nearestVeins", "10"},
+				{"minVeinSize", "8"}, {"funLook", "3"}, {"funCoinStyle", "1"}, {"funSoundProfile", "4"}, {"funVolume", "100"},
+				{"procPitchMode", "1"}, {"comboMeterStyle", "1"}, {"comboTextSize", "180"}, {"styleScale", "0.9"},
+				{"comboBest", "0"}, {"gemBreaks", "0"}, {"procCoins", "0"}, {"styleBest", "0"}, {"pristineBase", "0"},
+				{"styleHistory", "[]"}, {"styleLearned", "{}"}, {"pathTarget", "0"}, {"mineshaftMessage", "false"}};
+			for (String[] w : want)
+				if (!o.has(w[0]) || !o.get(w[0]).toString().equals(w[1])) sb.append(w[0] + "=" + o.get(w[0]) + ";");
+			return sb.toString();
+		});
+		if (!problems.isEmpty()) throw new AssertionError("fresh install: " + problems);
+		LOG.info("fresh install config ok");
+		ctx.setScreen(() -> new dev.glassaddons.client.TrackerEditScreen(null));
+		ctx.waitTicks(5);
+		ctx.takeScreenshot("glassaddons-fresh-hud");
+		ctx.setScreen(() -> null);
+	}
 
 	/**
 	 * Stutter check: a 128x128x10 area with a random mix of cobblestone / terracotta / clay / stone (like SkyBlock
 	 * mining areas, lots of small separate patches), then time what runs on the game thread.
 	 */
 	static void perfTest(ClientGameTestContext ctx, TestSingleplayerContext world) {
-		ctx.runOnClient(mc -> GlassConfig.get().resetToDefaults());
+		ctx.runOnClient(mc -> testSettings());
 		world.getServer().runOnServer(server -> {
 			var level = server.overworld();
 			java.util.Random rnd = new java.util.Random(7);
@@ -118,7 +159,12 @@ public class GlassAddonsClientTest implements FabricClientGameTest {
 				perfTest(ctx, world);
 				return;
 			}
-			// The block list: only allowed SkyBlock blocks, gemstones + Umber + Tungsten on.
+			if ("powder".equals(System.getenv("GLASS_TEST_ONLY"))) {
+				PowderTest.run(ctx, world);
+				return;
+			}
+			freshInstall(ctx);
+			// The block list: only allowed SkyBlock blocks, gemstones on.
 			String list = ctx.computeOnClient(mc -> {
 				GlassConfig cfg = GlassConfig.get();
 				cfg.resetToDefaults();
@@ -132,25 +178,25 @@ public class GlassAddonsClientTest implements FabricClientGameTest {
 				}
 				if (cfg.blocks.size() != GlassConfig.ALLOWED_BLOCKS.length)
 					sb.append("size " + cfg.blocks.size() + "!=" + GlassConfig.ALLOWED_BLOCKS.length + ";");
-				for (String id : new String[] {"red_stained_glass", "brown_stained_glass_pane", "terracotta", "brown_terracotta",
-						"red_sandstone", "cobblestone", "clay"}) {
+				for (String id : new String[] {"red_stained_glass", "white_stained_glass_pane",
+						"magenta_stained_glass", "brown_stained_glass_pane"}) {
 					if (cfg.blocks.stream().noneMatch(e -> e.id.equals("minecraft:" + id) && e.enabled)) sb.append(id + " not on;");
 				}
-				for (String id : new String[] {"gray_wool", "polished_diorite", "diamond_ore", "diamond_block", "packed_ice"}) {
+				for (String id : new String[] {"terracotta", "cobblestone", "clay", "gray_wool", "polished_diorite", "diamond_ore", "diamond_block", "packed_ice"}) {
 					if (cfg.blocks.stream().noneMatch(e -> e.id.equals("minecraft:" + id) && !e.enabled)) sb.append(id + " missing/on;");
 				}
 				if (cfg.blocks.stream().anyMatch(e -> e.id.equals("minecraft:glass") || e.id.equals("minecraft:tinted_glass")))
 					sb.append("plain glass in list;");
-				// Old config with extra blocks / corpse settings: cleaned up.
-				cfg.corpseFinder = true;
-				cfg.pathTarget = PathFinder.BOTH;
+				// Path targets saved by other builds: cleaned up.
+				cfg.pathTarget = 3;
 				cfg.save();
-				if (cfg.corpseFinder || cfg.pathTarget != PathFinder.VEINS) sb.append("corpse/path not cleaned;");
-				cfg.pathTarget = PathFinder.CORPSES;
+				if (cfg.pathTarget != PathFinder.VEINS) sb.append("path 3 not cleaned;");
+				cfg.pathTarget = 1;
 				cfg.save();
-				if (cfg.pathTarget != PathFinder.OFF) sb.append("corpse path not off;");
+				if (cfg.pathTarget != PathFinder.OFF) sb.append("path 1 not off;");
+				if (on != 24) sb.append(on + " on, not 24;");
 				LOG.info("block list: {} blocks, {} on", cfg.blocks.size(), on);
-				GlassAddonsClient.onBlockListChanged();
+				testSettings();
 				return sb.toString();
 			});
 			if (!list.isEmpty()) throw new AssertionError("block list: " + list);
@@ -229,7 +275,7 @@ public class GlassAddonsClientTest implements FabricClientGameTest {
 				// good
 			}
 			ctx.setScreen(() -> null);
-			ctx.runOnClient(mc -> GlassConfig.get().resetToDefaults());
+			ctx.runOnClient(mc -> testSettings());
 		}
 	}
 }

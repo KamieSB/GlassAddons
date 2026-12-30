@@ -3,6 +3,8 @@
 	"package": "dev.glassaddons.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"BlockEntityRenderDispatcherMixin",
+		"BossHealthOverlayAccessor",
 		"ClientLevelMixin",
 		"ParticleAccessor",
 		"QuadParticleGroupMixin",
@@ -13,6 +15,7 @@
 		"EntityNameTagMixin",
 		"HudMixin",
 		"ScreenEffectRendererMixin",
+		"SoundInstanceAccessor",
 		"SoundManagerMixin"
 	],
 	"injectors": {

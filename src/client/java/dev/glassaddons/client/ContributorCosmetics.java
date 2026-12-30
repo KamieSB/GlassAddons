@@ -112,7 +112,9 @@ public final class ContributorCosmetics {
 			// KiciaKotka
 			new Contributor("0e05d1fe-0b67-4631-82bb-06eb2ffd3bf7", Look.glass(0xFFD23C), Emoji.CAT),
 			// TYTBunBun
-			new Contributor("04a7cd89-7587-41b6-8660-c2693239cbc3", Look.solid(0x0000AA), Emoji.NONE)
+			new Contributor("04a7cd89-7587-41b6-8660-c2693239cbc3", Look.solid(0x0000AA), Emoji.NONE),
+			// jjhenus
+			new Contributor("2d094fc1-15f0-4b16-afc0-8e0f7e670d52", Look.glass(0xFF8C1A), Emoji.NONE)
 	);
 
 	/** Marker font for names: the normal font under another name. */
@@ -131,7 +133,7 @@ public final class ContributorCosmetics {
 	private static int tickCounter;
 
 	public static boolean on() {
-		return GlassConfig.get().contributorCosmetics;
+		return GlassConfig.get().enabled && GlassConfig.get().contributorCosmetics;
 	}
 
 	private static void loadSaved() {

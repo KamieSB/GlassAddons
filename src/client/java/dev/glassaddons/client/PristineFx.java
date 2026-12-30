@@ -203,12 +203,81 @@ public final class PristineFx {
 		// Only the newest proc shows its text, older ones fade out quickly (no stacked, overlapping texts).
 		long now = System.nanoTime();
 		for (Burst old : BURSTS) old.textEnd = Math.min(old.textEnd, now + 150_000_000L);
-		BURSTS.add(new Burst(effectOrigin(mc), mult, coins, gemType));
+		BURSTS.add(new Burst(effectOrigin(mc), mult, "+" + formatCoins(coins) + " coins", null, gemType, false));
 		while (BURSTS.size() > 8) BURSTS.removeFirst();
 		bumpStreak();
 		pitchUp = lastPitch;
 		queueSounds(mult);
 		pitchUp = 1f; // only this proc's sounds (combo sounds etc. stay normal)
+	}
+
+	/**
+	 * A treasure chest opened: it bursts into coins and crystals with its powder on top. The more powder (before your
+	 * buffs), the bigger the burst and the sound. No powder in it: just the chest breaking apart.
+	 *
+	 * @param pos the chest, or null if it isn't known
+	 * @param gemType a gemstone that was in it (colors the crystals), or null
+	 */
+	public static void triggerChest(BlockPos pos, Powder.Chest chest, String gemType) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || mc.level == null) return;
+		long now = System.nanoTime();
+		Vec3 origin = pos == null ? effectOrigin(mc) : Vec3.atCenterOf(pos);
+		// Chests next to each other can open together: only texts that would overlap make room.
+		for (Burst old : BURSTS) {
+			if (old.origin.distanceToSqr(origin) < 2.5 * 2.5) old.textEnd = Math.min(old.textEnd, now + 150_000_000L);
+		}
+		int size = Math.max(1, chest.level());
+		String text = chest.powder() <= 0 ? "" : "+" + formatCoins(chest.powder()) + " powder" + (chest.doubled() ? " (2x)" : "");
+		String title = size < 2 ? null : switch (chest.rarity()) {
+			case 0 -> "BIG CHEST!";
+			case 1 -> "UNCOMMON POWDER!";
+			default -> size >= 5 ? "RARE POWDER!!!" : "RARE POWDER!!";
+		};
+		Burst b = new Burst(origin, size, text, title, gemType == null ? "Jasper" : gemType, true);
+		if (chest.level() == 0) b.coins.clear();
+		else b.addPowder(chest.base());
+		b.addSplinters();
+		BURSTS.add(b);
+		while (BURSTS.size() > 8) BURSTS.removeFirst();
+		chestSound(chest.level());
+	}
+
+	/** Sounds of a chest with this effect size (0 = no powder), in the chests' own style. */
+	private static void chestSound(int size) {
+		GlassConfig.BurstStyle s = GlassConfig.get().burstStyle(true);
+		if (!s.sounds || s.volume <= 0) return;
+		soundStyle = s;
+		try {
+			queue(0, SoundEvents.BAMBOO_WOOD_BREAK, 0.8f, 0.7f);
+			if (size > 0) queueSounds(size);
+		} finally {
+			soundStyle = null;
+		}
+	}
+
+	/** Menu: hear what chests sound like. */
+	public static void previewChestSound(int size) {
+		SOUNDS.clear();
+		chestSound(size);
+	}
+
+	/** Whose settings the sounds being queued right now use; null = the pristine ones. */
+	private static GlassConfig.BurstStyle soundStyle;
+
+	/** Volume of the sounds being started right now, 0-1. */
+	static float master() {
+		return (soundStyle != null ? soundStyle.volume : GlassConfig.get().funVolume) / 100f;
+	}
+
+	/** For tests: look preset of the newest burst. */
+	public static int lastLook() {
+		return BURSTS.isEmpty() ? -1 : BURSTS.getLast().look;
+	}
+
+	/** For tests: the newest burst's text, title and number of pieces. */
+	public static String lastBurst() {
+		return BURSTS.isEmpty() ? null : BURSTS.getLast().coinsText + "|" + BURSTS.getLast().title;
 	}
 
 	// ---------------------------------------------------------------- pitch streak
@@ -289,6 +358,8 @@ public final class PristineFx {
 	private static final RandomSource RANDOM = RandomSource.create();
 	private static final ArrayDeque<Burst> BURSTS = new ArrayDeque<>();
 	private static long lastFrame;
+	/** Settings of the burst being drawn. */
+	private static GlassConfig.BurstStyle fx;
 	/** Camera position this frame (custom sprites face it). */
 	private static Vec3 camPos = Vec3.ZERO;
 
@@ -309,6 +380,8 @@ public final class PristineFx {
 		double scale = 1;
 		/** The 5x Perfect gem: rises up center stage and floats there. */
 		boolean hero;
+		/** A splinter of a treasure chest. */
+		boolean wood;
 		/** Random tumble axis tilt. */
 		final double tipPhase = RANDOM.nextDouble() * Math.PI * 2;
 
@@ -343,18 +416,27 @@ public final class PristineFx {
 		final double[][] sparkles;
 
 		/** Look preset (see LOOKS). */
-		final int look = GlassConfig.get().funLook;
+		final int look;
 		/** Gemstone type of the proc (Ruby, Jade, ...): the gems are this color. */
 		final String gemType;
 		final int gemRgb;
 
-		Burst(Vec3 origin, int mult, long coins, String gemType) {
+		/** Line above the amount, or null for "Nx PRISTINE!". */
+		final String title;
+		/** From a treasure chest (powder colors) instead of a proc. */
+		final boolean chest;
+
+		Burst(Vec3 origin, int mult, String text, String title, String gemType, boolean chest) {
+			this.title = title;
+			this.chest = chest;
+			GlassConfig.BurstStyle style = GlassConfig.get().burstStyle(chest);
+			this.look = style.look;
 			this.gemType = gemType;
 			this.gemRgb = GemModels.gemColor(gemType);
 			this.origin = origin;
 			this.originBlock = BlockPos.containing(origin);
 			this.mult = mult;
-			this.coinsText = "+" + formatCoins(coins) + " coins";
+			this.coinsText = text;
 			int m = Math.min(mult, 5);
 			double maxTilt = Math.toRadians(m >= 3 ? 13 : 9);
 			double tl = (0.35 + 0.65 * RANDOM.nextDouble()) * maxTilt;
@@ -391,7 +473,7 @@ public final class PristineFx {
 				case 3 -> 2.9;
 				case 4 -> 3.4;
 				default -> 4.2;
-			}) * GlassConfig.get().funTextDuration / 100.0;
+			}) * style.textDuration / 100.0;
 		}
 
 		/**
@@ -426,6 +508,40 @@ public final class PristineFx {
 				Coin hero = addGem(GemModels.PERFECT);
 				hero.hero = true;
 				hero.scale = 1.6;
+			}
+		}
+
+		/** Chests: more pieces the more powder it had (a crystal per 60 powder, a few coins), up to 60. */
+		void addPowder(double base) {
+			int n = (int) Math.clamp(base / 60, 3, 60);
+			for (int i = 0; i < n; i++) {
+				if (look == BLOCKY) {
+					Coin c = new Coin(origin, mult);
+					if (i % 4 != 3) {
+						c.gem = true;
+						c.color = i % 3 == 0 ? 0xFF7BF5 : gemRgb;
+					}
+					coins.add(c);
+				} else if (look == LOOK_COIN_RAIN || look == LOOK_GEMS_COINS && i % 4 == 3) {
+					coins.add(new Coin(origin, mult));
+				} else {
+					addGem(i % 9 == 8 && base > 720 ? GemModels.FINE : i % 3 == 0 ? GemModels.FLAWED : GemModels.ROUGH);
+				}
+			}
+		}
+
+		/** Pieces of the chest itself flying off. */
+		void addSplinters() {
+			for (int i = 0; i < 18; i++) {
+				Coin c = new Coin(origin, mult);
+				c.wood = true;
+				c.x += (RANDOM.nextDouble() - 0.5) * 0.7;
+				c.y += (RANDOM.nextDouble() - 0.5) * 0.7;
+				c.z += (RANDOM.nextDouble() - 0.5) * 0.7;
+				c.vy *= 0.75;
+				c.color = i == 0 ? 0xD8D8D8 : i % 3 == 0 ? 0x4E3014 : i % 3 == 1 ? 0x8F5F2A : 0xA9752F;
+				c.scale = 0.7 + RANDOM.nextDouble() * 0.8;
+				coins.add(c);
 			}
 		}
 
@@ -493,10 +609,10 @@ public final class PristineFx {
 		}
 		Vec3 cam = camera.position();
 		camPos = cam;
-		boolean showText = GlassConfig.get().funText;
 		Vec3 collectTo = mc.player == null ? null : mc.player.position().add(0, 1.0, 0);
 		for (Iterator<Burst> it = BURSTS.iterator(); it.hasNext(); ) {
 			Burst b = it.next();
+			fx = GlassConfig.get().burstStyle(b.chest);
 			double t = (now - b.start) / 1e9;
 			if (t > b.life) {
 				it.remove();
@@ -530,18 +646,32 @@ public final class PristineFx {
 			for (Coin c : b.coins) {
 				if (c.hero) heroStep(b, c, t);
 				else step(mc, b, c, dt);
+				if (c.wood) {
+					drawSplinter(c, t);
+					continue;
+				}
 				if (b.look == BLOCKY) {
 					drawBlocky(b, c, t, fade);
 				} else {
 					drawModel(b, c, t, collect, collectTo, cam);
 				}
 			}
-			if (showText && now < b.textEnd) {
+			if (fx.text && now < b.textEnd && !b.coinsText.isEmpty()) {
 				double textFade = b.textEnd == Long.MAX_VALUE ? fade : Math.min(fade, (b.textEnd - now) / 150e6);
 				drawText(b, t, textFade, camera);
 			}
 		}
 		ComboFx.drawWorld(camera);
+	}
+
+	/** A tumbling plank piece of the chest, gone after a good second. */
+	private static void drawSplinter(Coin c, double t) {
+		double fade = Math.clamp((1.5 - t) / 0.5, 0, 1);
+		int a = (int) (255 * fade);
+		if (a <= 4) return;
+		double turn = Math.abs(Math.cos(t * c.spin * 0.6 + c.phase)), size = 0.2 * c.scale * fade(fade);
+		box(c.x, c.y, c.z, size * (0.3 + 0.7 * turn), size * 0.35, size * (1 - 0.7 * turn),
+				GizmoStyle.strokeAndFill((a << 24) | 0x2E1B0A, 1f, (a << 24) | c.color));
 	}
 
 	/** Blocky look: a round-ish spinning coin (two crossed boxes), or a cut-gem shape. */
@@ -568,9 +698,8 @@ public final class PristineFx {
 	private static boolean spriteCoin(Vec3 p, double size, double spin, double fade) {
 		CustomTextures.Sprite s = CustomTextures.coin();
 		if (s == null) return false;
-		GlassConfig cfg = GlassConfig.get();
-		int a = (int) (255 * fade * cfg.funCoinOpacity / 100.0);
-		CustomTextures.draw(s, p, 0.24 * size * cfg.funCoinSize / 100.0, spin, camPos, cfg.funCoinHue, 0xFFFFFF, a);
+		int a = (int) (255 * fade * fx.coinOpacity / 100.0);
+		CustomTextures.draw(s, p, 0.24 * size * fx.coinSize / 100.0, spin, camPos, fx.coinHue, 0xFFFFFF, a);
 		return true;
 	}
 
@@ -580,18 +709,17 @@ public final class PristineFx {
 
 	/** Coin colors after the Hue setting. */
 	private static int coinFace() {
-		return GemModels.hueShift(0xFFD21E, GlassConfig.get().funCoinHue);
+		return GemModels.hueShift(0xFFD21E, fx.coinHue);
 	}
 
 	private static int coinRim() {
-		return GemModels.hueShift(0xB8860B, GlassConfig.get().funCoinHue);
+		return GemModels.hueShift(0xB8860B, fx.coinHue);
 	}
 
 	/** Classic coin: face spins around the vertical axis; two crossed boxes give it rounded corners. */
 	private static void classicCoin(Vec3 p, double size, double ang, double scale, double fade) {
-		GlassConfig cfg = GlassConfig.get();
-		size *= scale * cfg.funCoinSize / 100.0;
-		int a = (int) (255 * fade * cfg.funCoinOpacity / 100.0);
+		size *= scale * fx.coinSize / 100.0;
+		int a = (int) (255 * fade * fx.coinOpacity / 100.0);
 		if (a <= 4) return;
 		GizmoStyle style = GizmoStyle.strokeAndFill((a << 24) | coinRim(), 1.2f, (a << 24) | coinFace());
 		double thin = size * 0.12;
@@ -604,7 +732,6 @@ public final class PristineFx {
 
 	/** 3D looks: coins (classic or round) and cut gems in the proc's gemstone color. */
 	private static void drawModel(Burst b, Coin c, double t, double collect, Vec3 collectTo, Vec3 cam) {
-		GlassConfig cfg = GlassConfig.get();
 		Vec3 p = new Vec3(c.x, c.y, c.z);
 		double shrink = 1;
 		if (collect > 0) {
@@ -614,9 +741,9 @@ public final class PristineFx {
 		}
 		if (c.tier < 0) {
 			if (spriteCoin(p, c.scale * shrink, t * c.spin * 0.5 + c.phase, 1)) return;
-			if (cfg.funCoinStyle == 1) {
-				double size = 0.075 * c.scale * shrink * cfg.funCoinSize / 100.0;
-				int a = (int) (255 * cfg.funCoinOpacity / 100.0);
+			if (fx.coinStyle == 1) {
+				double size = 0.075 * c.scale * shrink * fx.coinSize / 100.0;
+				int a = (int) (255 * fx.coinOpacity / 100.0);
 				GemModels.drawCoin(p, size, t * c.spin * 0.8 + c.phase, 0.25 * Math.sin(c.tipPhase), coinFace(),
 						coinRim(), a, cam);
 			} else {
@@ -627,7 +754,7 @@ public final class PristineFx {
 		double size = GEM_SIZE[c.tier] * c.scale * shrink;
 		double yaw = t * (c.hero ? 1.6 : c.spin * 0.35) + c.phase;
 		double tip = c.hero ? 0.12 * Math.sin(t * 2) : 0.35 * Math.sin(t * 2.2 + c.tipPhase);
-		int a = (int) (255 * cfg.funGemOpacity / 100.0);
+		int a = (int) (255 * fx.gemOpacity / 100.0);
 		CustomTextures.Sprite gs = CustomTextures.gem(b.gemType);
 		if (gs != null) {
 			int tint = CustomTextures.gemTinted(b.gemType) ? b.gemRgb : 0xFFFFFF;
@@ -755,12 +882,11 @@ public final class PristineFx {
 	 * and white shines/flashes. Automatic = the original colors.
 	 */
 	private static CharColor styled(CharColor original, double t) {
-		GlassConfig cfg = GlassConfig.get();
-		if (cfg.funRainbow > 0) {
-			return (i, n) -> ComboFx.rainbowColor(cfg.funRainbow, cfg.funRainbowSpeed, cfg.funRainbowSpread, i, t) & 0xFFFFFF;
+		if (fx.rainbow > 0) {
+			return (i, n) -> ComboFx.rainbowColor(fx.rainbow, fx.rainbowSpeed, fx.rainbowSpread, i, t) & 0xFFFFFF;
 		}
-		if (cfg.funTextHue > 0) {
-			float hue = cfg.funTextHue / 360f;
+		if (fx.textHue > 0) {
+			float hue = fx.textHue / 360f;
 			return (i, n) -> {
 				int rgb = original.at(i, n);
 				float[] hsb = java.awt.Color.RGBtoHSB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, null);
@@ -780,7 +906,7 @@ public final class PristineFx {
 		// Pop in bigger, then settle (bouncier for big procs).
 		double pop = t < 0.18 ? 1.0 + (0.18 - t) * (m >= 4 ? 5 : 3) : 1.0 + (m >= 3 ? 0.04 * Math.sin(t * 7) : 0);
 		float scale = (float) (TextGizmo.Style.DEFAULT_SCALE * Math.max(0.6, dist / 7.0) * (1.0 + 0.2 * (m - 1)) * pop
-				* GlassConfig.get().funTextSize / 100.0);
+				* fx.textSize / 100.0);
 		int a = Math.max(8, (int) (255 * fade));
 		double tilt = b.tilt;
 		// 4x: a little shake at the start; 5x: tilt rocks back and forth.
@@ -795,7 +921,7 @@ public final class PristineFx {
 		// Coin line
 		CharColor coinColor = m >= 5
 				? (i, n) -> hsv((float) (t * 0.5 + i * 0.06), 0.45f, 1f)
-				: (i, n) -> 0xFFD700;
+				: b.chest ? (i, n) -> 0xFF7BF5 : (i, n) -> 0xFFD700;
 		drawTilted(b.coinsText, pos, scale, tilt, camera, a, styled(coinColor, t), null);
 		if (m < 2) return;
 
@@ -803,7 +929,7 @@ public final class PristineFx {
 		double lineH = scale * 11 / 16.0;
 		Vec3 titlePos = pos.add(0, lineH * 1.05, 0);
 		float titleScale = scale * 1.15f;
-		String title = m + "x PRISTINE" + (m >= 5 ? "!!!" : m == 4 ? "!!" : "!");
+		String title = b.title != null ? b.title : m + "x PRISTINE" + (m >= 5 ? "!!!" : m == 4 ? "!!" : "!");
 		CharColor titleColor = switch (m) {
 			case 2 -> (i, n) -> 0x55FF55;
 			// 3x: aqua with a white shine sweeping across.
@@ -887,13 +1013,24 @@ public final class PristineFx {
 
 	private static void queue(int delay, SoundEvent e, float pitch, float volume) {
 		// Consecutive procs: everything a proc queues is pitched up together (Minecraft caps pitch at 2).
-		SOUNDS.add(new QueuedSound(soundTick + delay, e, Math.min(2f, pitch * pitchUp), volume));
+		SOUNDS.add(new QueuedSound(soundTick + delay, e, Math.min(2f, pitch * pitchUp), volume * master()));
 	}
 
-	public static final String[] SOUND_PROFILES = {"Classic", "Arcade", "Chimes", "Casino", "Bricks"};
+	public static final String[] SOUND_PROFILES = {"Classic", "Arcade", "Chimes", "Casino", "Bricks", "Winter"};
+	/** Winter is played from recordings (icicles, frost, sleigh bells); the other styles are made of game sounds. */
+	private static final int WINTER = 5;
+
+	/** Plays from your own pack, or from the Winter recordings if that's the style. False = neither has this sound. */
+	private static boolean playPack(String pack, int profile, float volume, float pitch, String... chain) {
+		return CustomSounds.play(pack, volume, pitch, chain)
+				|| profile == WINTER && CustomSounds.play(CustomSounds.WINTER, volume, pitch, chain);
+	}
 
 	private static final net.minecraft.resources.Identifier GLASS_BREAK = SoundEvents.GLASS_BREAK.location();
-	/** Glass breaking further than this from you keeps its normal sound. */
+	/** What Hypixel plays when you break a gemstone: not at the gemstone, but in the block you're standing in. */
+	private static final net.minecraft.resources.Identifier HYPIXEL_GEM_BREAK = SoundEvents.AMETHYST_BLOCK_BREAK.location();
+	private static final double AT_YOU_RANGE = 2;
+	/** Gemstones breaking further than this from you keep their normal sound. */
 	private static final double BREAK_SOUND_RANGE = 8;
 	private static int replacedBreakSounds;
 
@@ -903,31 +1040,105 @@ public final class PristineFx {
 	}
 
 	/**
-	 * Called for every sound about to play. If it's glass breaking near you and the custom break sound is on,
-	 * plays the profile's break sound instead and returns true (so the glass sound is skipped).
+	 * Called for every sound about to play. If it's a gemstone breaking near you and the custom break sound is on,
+	 * plays the profile's break sound instead and returns true (so the normal sound is skipped). Gemstones are told
+	 * by the block, not by the sound: any "block.(something).break" where a gemstone is or just was. Other glass keeps
+	 * its own sound. Hypixel's own gemstone sound plays at your feet, so that one counts while you're mining gemstones.
+	 * With "Mute glass" on, neither glass nor gemstones breaking are ever heard.
 	 */
 	public static boolean replaceBreakSound(net.minecraft.client.resources.sounds.SoundInstance sound) {
 		GlassConfig cfg = GlassConfig.get();
-		if (!cfg.enabled || !cfg.funBreakSound || !GLASS_BREAK.equals(sound.getIdentifier())) return false;
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.player == null) return false;
-		if (mc.player.position().distanceToSqr(sound.getX(), sound.getY(), sound.getZ()) > BREAK_SOUND_RANGE * BREAK_SOUND_RANGE) {
-			return false;
+		if (!cfg.enabled || playingBreak || !isBreakSound(sound)) return false;
+		BlockPos pos = BlockPos.containing(sound.getX(), sound.getY(), sound.getZ());
+		if (cfg.mithrilSound && Mithril.replacesSound(pos)) return true; // ours is played when the block is counted
+		if (!isHypixelGemBreak(sound) && !ProcTracker.gemAt(pos)) return cfg.muteGlassBreak && GLASS_BREAK.equals(sound.getIdentifier());
+		if (GEM_SOUNDS.size() < 20 && GEM_SOUNDS.add(sound.getIdentifier().toString())) {
+			GlassAddonsClient.LOGGER.info("Gemstone break sound here: {}", sound.getIdentifier());
 		}
+		if (!cfg.funBreakSound) return cfg.muteGlassBreak;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) return cfg.muteGlassBreak;
+		if (mc.player.position().distanceToSqr(sound.getX(), sound.getY(), sound.getZ()) > BREAK_SOUND_RANGE * BREAK_SOUND_RANGE) {
+			return cfg.muteGlassBreak;
+		}
+		// One break can make two sounds (yours and the server's): replace both, but play ours once.
+		long now = System.currentTimeMillis();
+		if (pos.asLong() == lastBreakPos && now - lastBreakAt < 100) return true;
+		lastBreakPos = pos.asLong();
+		lastBreakAt = now;
 		replacedBreakSounds++;
-		playBreak(mc, sound.getX(), sound.getY(), sound.getZ());
+		playingBreak = true;
+		try {
+			playBreak(mc, sound.getX(), sound.getY(), sound.getZ(), cfg.funSoundPack, cfg.funSoundProfile);
+		} finally {
+			playingBreak = false;
+		}
 		return true;
+	}
+
+	/** The mod's own break sound is being started: leave it alone. */
+	private static boolean playingBreak;
+	private static long lastBreakPos = Long.MIN_VALUE;
+	private static long lastBreakAt;
+	/** Every sound heard from breaking gemstones so far (written to the log once each). */
+	private static final java.util.Set<String> GEM_SOUNDS = new java.util.LinkedHashSet<>();
+
+	/** For tests. */
+	public static java.util.Set<String> gemSounds() {
+		return GEM_SOUNDS;
+	}
+
+	private static boolean isHypixelGemBreak(net.minecraft.client.resources.sounds.SoundInstance sound) {
+		if (!HYPIXEL_GEM_BREAK.equals(sound.getIdentifier()) || !ProcTracker.minedGemLately()) return false;
+		Minecraft mc = Minecraft.getInstance();
+		return mc.player != null
+				&& mc.player.position().distanceToSqr(sound.getX(), sound.getY(), sound.getZ()) <= AT_YOU_RANGE * AT_YOU_RANGE;
+	}
+
+	private static boolean isBreakSound(net.minecraft.client.resources.sounds.SoundInstance sound) {
+		if (HYPIXEL_GEM_BREAK.equals(sound.getIdentifier())) return true; // whatever volume slider the server picks
+		if (sound.getSource() != net.minecraft.sounds.SoundSource.BLOCKS) return GLASS_BREAK.equals(sound.getIdentifier());
+		String path = sound.getIdentifier().getPath();
+		return path.startsWith("block.") && path.endsWith(".break");
 	}
 
 	/** Pentatonic notes, so random break notes always sound nice together. */
 	private static final int[] PENTATONIC = {6, 8, 10, 13, 15, 18, 20, 22};
 
-	private static void playBreak(Minecraft mc, double x, double y, double z) {
-		float vol = GlassConfig.get().funVolume / 100f;
+	private static int mithrilSounds;
+
+	/** For tests. */
+	public static int mithrilSounds() {
+		return mithrilSounds;
+	}
+
+	/** A mithril block broke: the break sound of the style picked for mithril. Volume and pitch: 1 = as set in the menu. */
+	public static void mithrilSound(net.minecraft.world.phys.Vec3 at, float volume, float pitch) {
+		GlassConfig cfg = GlassConfig.get();
+		GlassConfig.BurstStyle s = new GlassConfig.BurstStyle();
+		s.volume = Math.round(cfg.mithrilSoundVolume * volume);
+		mithrilSounds++;
+		soundStyle = s;
+		playingBreak = true;
+		breakPitch = cfg.mithrilSoundPitch / 100f * pitch;
+		try {
+			playBreak(Minecraft.getInstance(), at.x, at.y, at.z, cfg.mithrilSoundPack, cfg.mithrilSoundProfile);
+		} finally {
+			soundStyle = null;
+			playingBreak = false;
+			breakPitch = 1f;
+		}
+	}
+
+	/** Pitch multiplier of the break sound being started right now. */
+	private static float breakPitch = 1f;
+
+	private static void playBreak(Minecraft mc, double x, double y, double z, String pack, int profile) {
+		float vol = master();
 		if (vol <= 0) return;
-		if (CustomSounds.play(GlassConfig.get().funSoundPack, 0.8f, "break")) return;
+		if (playPack(pack, profile, 0.8f, breakPitch, "break")) return;
 		int n = PENTATONIC[RANDOM.nextInt(PENTATONIC.length)];
-		switch (GlassConfig.get().funSoundProfile) {
+		switch (profile) {
 			case 1 -> { // Arcade
 				at(mc, nb(SoundEvents.NOTE_BLOCK_BIT), note(n), 0.55f * vol, x, y, z);
 				at(mc, nb(SoundEvents.NOTE_BLOCK_HAT), 1.4f, 0.35f * vol, x, y, z);
@@ -953,7 +1164,8 @@ public final class PristineFx {
 	}
 
 	private static void at(Minecraft mc, SoundEvent e, float pitch, float volume, double x, double y, double z) {
-		mc.getSoundManager().play(new SimpleSoundInstance(e, net.minecraft.sounds.SoundSource.BLOCKS, volume, pitch,
+		mc.getSoundManager().play(new SimpleSoundInstance(e, net.minecraft.sounds.SoundSource.BLOCKS, volume,
+				Math.clamp(pitch * breakPitch, 0.5f, 2f),
 				RANDOM, x, y, z));
 	}
 
@@ -1002,12 +1214,12 @@ public final class PristineFx {
 	}
 
 	private static void queueSounds(int mult) {
-		GlassConfig cfg = GlassConfig.get();
-		if (!cfg.funSounds || cfg.funVolume <= 0) return;
+		GlassConfig.BurstStyle s = soundStyle != null ? soundStyle : GlassConfig.get().burstStyle(false);
+		if (!s.sounds || s.volume <= 0) return;
 		int m = Math.min(mult, 5);
-		boolean custom = CustomSounds.play(cfg.funSoundPack, 1f, pitchUp, CustomSounds.procChain(m));
+		boolean custom = playPack(s.soundPack, s.soundProfile, 1f, pitchUp, CustomSounds.procChain(m));
 		if (custom) return;
-		switch (cfg.funSoundProfile) {
+		switch (s.soundProfile) {
 			case 1 -> arcade(m);
 			case 2 -> chimes(m);
 			case 3 -> casino(m);
@@ -1018,7 +1230,7 @@ public final class PristineFx {
 
 	/** Combo sound styles: "Match Fun" follows the Fun sound profile. */
 	public static final String[] COMBO_SOUND_PROFILES = {"Match Coins", "Classic", "Arcade", "Chimes", "Casino",
-			"Bricks"};
+			"Bricks", "Winter"};
 
 	/**
 	 * Combo sounds. level -1 = rank up (value = new rank), 0 = milestone, 1 = every 250, 2 = every 1000,
@@ -1028,8 +1240,24 @@ public final class PristineFx {
 		GlassConfig cfg = GlassConfig.get();
 		if (!cfg.funSounds || cfg.funVolume <= 0) return;
 		String pack = !cfg.comboSoundPack.isEmpty() ? cfg.comboSoundPack : cfg.comboSoundProfile == 0 ? cfg.funSoundPack : "";
-		if (CustomSounds.play(pack, 1f, CustomSounds.comboChain(level))) return;
 		int profile = cfg.comboSoundProfile == 0 ? cfg.funSoundProfile : cfg.comboSoundProfile - 1;
+		if (playPack(pack, profile, 1f, 1f, CustomSounds.comboChain(level))) return;
+		comboStyle(profile, level, value);
+	}
+
+	/** A treasure chest spawned: a short jingle in the chests' own sound style and volume. */
+	public static void chestFoundSound() {
+		GlassConfig.BurstStyle s = GlassConfig.get().burstStyle(true);
+		if (s.volume <= 0) return;
+		soundStyle = s;
+		try {
+			if (!playPack(s.soundPack, s.soundProfile, 1f, 1f, CustomSounds.chestFoundChain())) comboStyle(s.soundProfile, 1, 250);
+		} finally {
+			soundStyle = null;
+		}
+	}
+
+	private static void comboStyle(int profile, int level, int value) {
 		switch (profile) {
 			case 1 -> comboArcade(level, value);
 			case 2 -> comboChimes(level, value);
@@ -1413,13 +1641,17 @@ public final class PristineFx {
 		soundTick++;
 		previewStreakTick();
 		if (SOUNDS.isEmpty()) return;
-		float master = GlassConfig.get().funVolume / 100f;
 		for (Iterator<QueuedSound> it = SOUNDS.iterator(); it.hasNext(); ) {
 			QueuedSound s = it.next();
 			if (s.tick() > soundTick) continue;
 			it.remove();
-			mc.getSoundManager().play(SimpleSoundInstance.forUI(s.event(), s.pitch(), s.volume() * master));
+			mc.getSoundManager().play(SimpleSoundInstance.forUI(s.event(), s.pitch(), s.volume()));
 		}
+	}
+
+	/** Highlights turned off (G): procs stop, treasure chests go on. */
+	public static void clearProcs() {
+		BURSTS.removeIf(b -> !b.chest);
 	}
 
 	public static void clear() {

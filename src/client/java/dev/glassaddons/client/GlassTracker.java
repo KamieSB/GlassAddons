@@ -74,7 +74,7 @@ public final class GlassTracker {
 		if (!checkLevel(level)) return;
 		// Always remember loaded chunks (cheap) so turning highlights back on can rescan them.
 		LOADED.put(chunk.getPos().pack(), chunk);
-		if (GlassConfig.get().enabled) scanChunk(level, chunk);
+		if (GlassConfig.get().searches()) scanChunk(level, chunk);
 	}
 
 	public static void onChunkUnload(ClientLevel level, LevelChunk chunk) {
@@ -88,7 +88,7 @@ public final class GlassTracker {
 	public static void rescanAll() {
 		CHUNKS.clear();
 		version++;
-		if (currentLevel == null || !GlassConfig.get().enabled) return;
+		if (currentLevel == null || !GlassConfig.get().searches()) return;
 		for (LevelChunk chunk : LOADED.values()) scanChunk(currentLevel, chunk);
 		version++;
 	}
@@ -134,7 +134,7 @@ public final class GlassTracker {
 	}
 
 	public static void onBlockChanged(ClientLevel level, BlockPos pos, BlockState state) {
-		if (!GlassConfig.get().enabled) return;
+		if (!GlassConfig.get().searches()) return;
 		if (!checkLevel(level)) return;
 		long chunkKey = ChunkPos.pack(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
 		long posKey = pos.asLong();

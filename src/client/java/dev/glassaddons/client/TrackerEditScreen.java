@@ -7,11 +7,11 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * Move and resize the HUD boxes (Pristine tracker, combo meter, style meter): drag a box to move it, drag the
+ * Move and resize the HUD boxes (Pristine tracker, combo, style and hardstone meters): drag a box to move it, drag the
  * handle on its corner (or scroll over it) to resize it. Each box shows its name and size.
  */
 public final class TrackerEditScreen extends Screen {
-	private static final int TRACKER = 0, COMBO = 1, STYLE = 2;
+	private static final int TRACKER = 0, COMBO = 1, STYLE = 2, POWDER = 3;
 	private final Screen parent;
 	/** Box being dragged, or -1. */
 	private int dragging = -1;
@@ -30,16 +30,19 @@ public final class TrackerEditScreen extends Screen {
 	protected void init() {
 		int w = 100;
 		addRenderableWidget(Button.builder(Component.literal("Reset positions"), b -> {
-					GlassConfig cfg = GlassConfig.get();
-					cfg.trackerX = 0.01f;
-					cfg.trackerY = 0.3f;
-					cfg.trackerScale = 1f;
-					cfg.comboX = 1.0f;
-					cfg.comboY = 0.45f;
-					cfg.comboScale = 1f;
-					cfg.styleX = 0.82f;
-					cfg.styleY = 0.06f;
-					cfg.styleScale = 1f;
+					GlassConfig cfg = GlassConfig.get(), d = new GlassConfig();
+					cfg.trackerX = d.trackerX;
+					cfg.trackerY = d.trackerY;
+					cfg.trackerScale = d.trackerScale;
+					cfg.comboX = d.comboX;
+					cfg.comboY = d.comboY;
+					cfg.comboScale = d.comboScale;
+					cfg.styleX = d.styleX;
+					cfg.styleY = d.styleY;
+					cfg.styleScale = d.styleScale;
+					cfg.powderX = d.powderX;
+					cfg.powderY = d.powderY;
+					cfg.powderScale = d.powderScale;
 				})
 				.bounds(width / 2 - w - 2, height - 26, w, 20).build());
 		addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
@@ -51,7 +54,8 @@ public final class TrackerEditScreen extends Screen {
 		return switch (box) {
 			case TRACKER -> cfg.trackerHud;
 			case COMBO -> cfg.comboEnabled && cfg.comboHud;
-			default -> cfg.styleEnabled;
+			case STYLE -> cfg.styleEnabled;
+			default -> cfg.powderCombo;
 		};
 	}
 
@@ -59,11 +63,12 @@ public final class TrackerEditScreen extends Screen {
 		return switch (box) {
 			case TRACKER -> ProcTracker.position(width, height, sample);
 			case COMBO -> ComboFx.position(width, height);
-			default -> StyleFx.position(width, height);
+			case STYLE -> StyleFx.position(width, height);
+			default -> PowderCombo.position(width, height);
 		};
 	}
 
-	private static final String[] NAMES = {"Pristine tracker", "Combo meter", "Style meter"};
+	private static final String[] NAMES = {"Pristine tracker", "Combo meter", "Style meter", "Hardstone combo"};
 	/** Box being resized by its corner handle, or -1. */
 	private int resizing = -1;
 	private float startScale;
@@ -74,7 +79,8 @@ public final class TrackerEditScreen extends Screen {
 		return switch (box) {
 			case TRACKER -> cfg.trackerScale;
 			case COMBO -> cfg.comboScale;
-			default -> cfg.styleScale;
+			case STYLE -> cfg.styleScale;
+			default -> cfg.powderScale;
 		};
 	}
 
@@ -84,13 +90,14 @@ public final class TrackerEditScreen extends Screen {
 		switch (box) {
 			case TRACKER -> cfg.trackerScale = v;
 			case COMBO -> cfg.comboScale = v;
-			default -> cfg.styleScale = v;
+			case STYLE -> cfg.styleScale = v;
+			default -> cfg.powderScale = v;
 		}
 	}
 
 	/** The resize handle: a small square on the box's bottom-right corner. */
 	private int handleAt(double mx, double my) {
-		for (int b = STYLE; b >= TRACKER; b--) {
+		for (int b = POWDER; b >= TRACKER; b--) {
 			if (!shown(b)) continue;
 			int[] p = pos(b);
 			int hx = p[0] + p[2], hy = p[1] + p[3];
@@ -123,7 +130,7 @@ public final class TrackerEditScreen extends Screen {
 	}
 
 	private int boxAt(double mx, double my) {
-		for (int b = STYLE; b >= TRACKER; b--) {
+		for (int b = POWDER; b >= TRACKER; b--) {
 			if (!shown(b)) continue;
 			int[] p = pos(b);
 			if (mx >= p[0] && mx < p[0] + p[2] && my >= p[1] && my < p[1] + p[3]) return b;
@@ -199,9 +206,13 @@ public final class TrackerEditScreen extends Screen {
 				cfg.comboX = (float) (x / width);
 				cfg.comboY = (float) (y / height);
 			}
-			default -> {
+			case STYLE -> {
 				cfg.styleX = (float) (x / width);
 				cfg.styleY = (float) (y / height);
+			}
+			default -> {
+				cfg.powderX = (float) (x / width);
+				cfg.powderY = (float) (y / height);
 			}
 		}
 	}
@@ -217,9 +228,10 @@ public final class TrackerEditScreen extends Screen {
 		if (shown(TRACKER)) ProcTracker.draw(g, sample);
 		if (shown(COMBO)) ComboFx.drawMeter(g, true, System.currentTimeMillis());
 		if (shown(STYLE)) StyleFx.draw(g, true);
+		if (shown(POWDER)) PowderCombo.draw(g, true);
 		int hover = boxAt(mouseX, mouseY);
 		int hoverHandle = handleAt(mouseX, mouseY);
-		for (int b = TRACKER; b <= STYLE; b++) {
+		for (int b = TRACKER; b <= POWDER; b++) {
 			if (!shown(b)) continue;
 			int[] p = pos(b);
 			boolean active = dragging == b || resizing == b || (dragging < 0 && resizing < 0 && (hover == b || hoverHandle == b));

@@ -17,5 +17,8 @@ public abstract class ClientLevelMixin {
 		GlassTracker.onBlockChanged((ClientLevel) (Object) this, pos, newState);
 		dev.glassaddons.client.ProcTracker.onBlockChanged(pos, oldState, newState);
 		dev.glassaddons.client.StyleFx.onBlockChanged(pos, oldState, newState);
+		dev.glassaddons.client.PowderCombo.onBlockChanged(pos, oldState, newState);
+		dev.glassaddons.client.Powder.onBlockChanged(pos, oldState, newState);
+		dev.glassaddons.client.Mithril.onBlockChanged(pos, oldState, newState);
 	}
 }
