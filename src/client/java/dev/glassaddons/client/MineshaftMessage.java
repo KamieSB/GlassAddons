@@ -80,7 +80,7 @@ public final class MineshaftMessage {
 			level = mc.level;
 			inside = false; // a mineshaft is its own server: a world change means you left (or just arrived)
 		}
-		if (!cfg.mineshaftMessage || mc.level == null) {
+		if (!cfg.enabled || !cfg.mineshaftMessage || mc.level == null) {
 			inside = false;
 			return;
 		}

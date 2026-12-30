@@ -46,9 +46,9 @@ public final class GlassConfigScreen extends Screen {
 	private int statusColor = GRAY;
 	private boolean blocksChanged;
 
-	private static final int HIGHLIGHTS = 0, BLOCKS = 1, CORPSES = 2, FUN = 3, COMBO = 4, STYLE = 5, MISC = 6,
-			PACKS = 7, HELP = 8;
-	private static final String[] TABS = {"Highlights", "Blocks", "Path", "Coins", "Combo", "Style",
+	private static final int HIGHLIGHTS = 0, BLOCKS = 1, CORPSES = 2, FUN = 3, COMBO = 4, STYLE = 5, POWDER = 6,
+			MISC = 7, PACKS = 8, HELP = 9;
+	private static final String[] TABS = {"Highlights", "Blocks", "Path", "Coins", "Combo", "Style", "Powder",
 			"Misc", "Packs", "Help"};
 	/** Remembered while the game runs, so the menu reopens on the last tab. */
 	private static int lastPage = HIGHLIGHTS;
@@ -90,6 +90,7 @@ public final class GlassConfigScreen extends Screen {
 			case MISC -> initMiscPage();
 			case COMBO -> initComboPage();
 			case STYLE -> initStylePage();
+			case POWDER -> initPowderPage();
 			case PACKS -> initPacksPage();
 			case HELP -> initHelpPage();
 			default -> initHighlightsPage();
@@ -147,7 +148,7 @@ public final class GlassConfigScreen extends Screen {
 		}
 	}
 
-	private static final String[] SHORT_TABS = {"Highlights", "Blocks", "Path", "Coins", "Combo", "Style",
+	private static final String[] SHORT_TABS = {"Boxes", "Blocks", "Path", "Coins", "Combo", "Style", "Powder",
 			"Misc", "Packs", "Help"};
 
 	private int tabsWidth(String[] names, int pad, int gap) {
@@ -194,58 +195,66 @@ public final class GlassConfigScreen extends Screen {
 
 	private void initHighlightsPage() {
 		int y = 32 - pageScroll;
+		section("On / off", y);
+		y += 11;
+		addRenderableWidget(toggle(c2(0), y, half, "Whole mod (G key)", () -> cfg.enabled, GlassAddonsClient::setEnabled,
+				"Turn everything Glass Addons does on or off. Same as pressing G (you can change the key in Minecraft's Controls)."));
+		addRenderableWidget(toggle(c2(1), y, half, "Highlights", () -> cfg.highlights, GlassAddonsClient::setHighlights,
+				"Just the colored boxes around blocks and their block counts. Combos, procs, the path and everything else keep "
+						+ "working without them."));
+
+		y += ROW + 4;
 		section("Look", y);
 		y += 11;
-		addRenderableWidget(new IntSlider(c2(0), y, half, "Fill opacity", 0, 100, 5, cfg.fillOpacity, v -> v + "%",
+		addRenderableWidget(new IntSlider(c2(0), y, half, "Box fill", 0, 100, 5, cfg.fillOpacity, v -> v + "%",
 				v -> { cfg.fillOpacity = v; GlassAddonsClient.onStyleChanged(); }));
-		addRenderableWidget(new IntSlider(c2(1), y, half, "Outline opacity", 0, 100, 5, cfg.outlineOpacity, v -> v + "%",
+		addRenderableWidget(new IntSlider(c2(1), y, half, "Box outline", 0, 100, 5, cfg.outlineOpacity, v -> v + "%",
 				v -> { cfg.outlineOpacity = v; GlassAddonsClient.onStyleChanged(); }));
 		y += ROW;
 		addRenderableWidget(new IntSlider(c2(0), y, half, "Outline width", 5, 60, 5, cfg.lineWidth,
 				v -> String.format("%.1f", v / 10f), v -> { cfg.lineWidth = v; GlassAddonsClient.onStyleChanged(); }));
-		addRenderableWidget(new IntSlider(c2(1), y, half, "Max boxes", 500, 50_000, 500, cfg.maxBoxes, Integer::toString,
-				v -> { cfg.maxBoxes = v; GlassAddonsClient.onStyleChanged(); }));
+		tipped(new IntSlider(c2(1), y, half, "Most boxes", 500, 50_000, 500, cfg.maxBoxes, Integer::toString,
+				v -> { cfg.maxBoxes = v; GlassAddonsClient.onStyleChanged(); }),
+				"Never draw more highlight boxes than this at once. Lower it if you lose FPS.");
 
 		y += ROW + 4;
 		section("Display", y);
 		y += 11;
-		addRenderableWidget(toggle(c3(0), y, bw, "Highlights", () -> cfg.enabled, GlassAddonsClient::setEnabled,
-				"Everything on/off. Same as pressing G."));
-		addRenderableWidget(toggle(c3(1), y, bw, "Clustering", () -> cfg.cluster, v -> cfg.cluster = v,
-				"Merge touching blocks of the same type into one box. Much faster for big builds."));
-		addRenderableWidget(toggle(c3(2), y, bw, "Only in view", () -> cfg.onlyInView, v -> cfg.onlyInView = v,
+		addRenderableWidget(toggle(c3(0), y, bw, "Merge boxes", () -> cfg.cluster, v -> cfg.cluster = v,
+				"Draw one box around touching blocks of the same type instead of one per block. Much faster too."));
+		addRenderableWidget(toggle(c3(1), y, bw, "Only in view", () -> cfg.onlyInView, v -> cfg.onlyInView = v,
 				"Skip boxes outside your camera's view."));
+		addRenderableWidget(toggle(c3(2), y, bw, "Block counts", () -> cfg.showCounts, v -> cfg.showCounts = v,
+				"Show how many blocks are in each box."));
 		y += ROW;
-		addRenderableWidget(toggle(c3(0), y, bw, "Block counts", () -> cfg.showCounts, v -> cfg.showCounts = v,
-				"Show how many blocks are in each cluster."));
-		addRenderableWidget(toggle(c3(1), y, bw, "Shade by size", () -> cfg.shadeBySize,
+		addRenderableWidget(toggle(c3(0), y, bw, "Shade by size", () -> cfg.shadeBySize,
 				v -> { cfg.shadeBySize = v; GlassAddonsClient.onStyleChanged(); },
-				"Bigger clusters get a deeper shade of their color."));
-		addRenderableWidget(toggle(c3(2), y, bw, "Fade", () -> cfg.fade, v -> cfg.fade = v,
-				"Fade highlights out the farther away they are."));
+				"Bigger veins get a deeper shade of their color."));
+		addRenderableWidget(toggle(c3(1), y, bw, "Fade far", () -> cfg.fade, v -> cfg.fade = v,
+				"Highlights get more see-through the farther away they are. Set the distances below."));
 
 		y += ROW + 4;
 		section("Distance & veins", y);
 		y += 11;
-		addRenderableWidget(new IntSlider(c3(0), y, bw, "Fade start", 0, 256, 4, cfg.fadeStart, Integer::toString,
-				v -> cfg.fadeStart = v));
-		addRenderableWidget(new IntSlider(c3(1), y, bw, "Fade end", 8, 512, 8, cfg.fadeEnd, Integer::toString,
-				v -> cfg.fadeEnd = v));
-		IntSlider hideSlider = new IntSlider(c3(2), y, bw, "Hide near", 0, 16, 1, cfg.hideNear,
-				v -> v == 0 ? "off" : Integer.toString(v), v -> { cfg.hideNear = v; GlassAddonsClient.onStyleChanged(); });
+		tipped(new IntSlider(c3(0), y, bw, "Fades from", 0, 256, 4, cfg.fadeStart, v -> v + "m",
+				v -> cfg.fadeStart = v), "With \"Fade far\" ON: highlights closer than this many blocks stay solid.");
+		tipped(new IntSlider(c3(1), y, bw, "Gone at", 8, 512, 8, cfg.fadeEnd, v -> v + "m",
+				v -> cfg.fadeEnd = v), "With \"Fade far\" ON: highlights this many blocks away or more aren't drawn at all.");
+		IntSlider hideSlider = new IntSlider(c3(2), y, bw, "Hide within", 0, 16, 1, cfg.hideNear,
+				v -> v == 0 ? "off" : v + "m", v -> { cfg.hideNear = v; GlassAddonsClient.onStyleChanged(); });
 		hideSlider.setTooltip(Tooltip.create(Component.literal(
 				"Don't highlight blocks within this many blocks of you, so what you're mining looks normal.")));
 		addRenderableWidget(hideSlider);
 		y += ROW;
-		IntSlider veins = new IntSlider(c3(0), y, bw, "Nearest", 0, 50, 1, cfg.nearestVeins,
-				v -> v == 0 ? "all" : v + " veins", v -> { cfg.nearestVeins = v; GlassAddonsClient.onStyleChanged(); });
+		IntSlider veins = new IntSlider(c3(0), y, bw, "Show", 0, 50, 1, cfg.nearestVeins,
+				v -> v == 0 ? "all veins" : v + " nearest", v -> { cfg.nearestVeins = v; GlassAddonsClient.onStyleChanged(); });
 		veins.setTooltip(Tooltip.create(Component.literal(
-				"Only highlight this many of the closest veins (touching blocks of the same color). 0 = all.")));
+				"Only highlight this many of the closest veins (touching blocks of the same color).")));
 		addRenderableWidget(veins);
-		IntSlider minSize = new IntSlider(c3(1), y, bw, "Min vein", 1, 32, 1, cfg.minVeinSize,
-				v -> v == 1 ? "all" : v + " blocks", v -> { cfg.minVeinSize = v; GlassAddonsClient.onStyleChanged(); });
+		IntSlider minSize = new IntSlider(c3(1), y, bw, "Vein size", 1, 32, 1, cfg.minVeinSize,
+				v -> v == 1 ? "any" : v + "+", v -> { cfg.minVeinSize = v; GlassAddonsClient.onStyleChanged(); });
 		minSize.setTooltip(Tooltip.create(Component.literal(
-				"Ignore veins smaller than this: not highlighted, not counted toward \"Nearest\", not pathed to.")));
+				"Ignore veins with fewer blocks than this: no highlight and no path to them.")));
 		addRenderableWidget(minSize);
 		addRenderableWidget(toggle(c3(2), y, bw, "Hide mined", () -> cfg.hideReached,
 				v -> { cfg.hideReached = v; GlassAddonsClient.onStyleChanged(); },
@@ -268,7 +277,7 @@ public final class GlassConfigScreen extends Screen {
 		dropdown(c2(0), y, half, "Path to", PATH_NAMES, PATH_COLORS,
 				() -> cfg.pathTarget == PathFinder.VEINS ? 1 : 0, v -> cfg.pathTarget = v == 1 ? PathFinder.VEINS : PathFinder.OFF,
 				"Draw a route to the nearest vein you allowed (blocks with P on in the Blocks tab).");
-		dropdown(c2(1), y, half, "Dig", DIG_NAMES, DIG_COLORS, () -> cfg.pathDigging, v -> cfg.pathDigging = v,
+		dropdown(c2(1), y, half, "Dig blocks", DIG_NAMES, DIG_COLORS, () -> cfg.pathDigging, v -> cfg.pathDigging = v,
 				"How the path treats blocks in the way.\n"
 						+ "Never: only routes through open space (walk, climb, drop).\n"
 						+ "Avoid: takes long detours to avoid digging, digs only when there's no sensible way around.\n"
@@ -281,7 +290,7 @@ public final class GlassConfigScreen extends Screen {
 
 	private void initFunPage() {
 		int y = 32 - pageScroll;
-		section("Pristine procs", y);
+		section("When you get a PRISTINE! proc", y);
 		y += 11;
 		addRenderableWidget(toggle(c3(0), y, bw, "Coin burst", () -> cfg.funPristine, v -> cfg.funPristine = v,
 				"When a PRISTINE! message shows up, coins and gems pop out of the block you mined, with their coin "
@@ -295,7 +304,7 @@ public final class GlassConfigScreen extends Screen {
 						+ "Blocky: the original box coins and gems.");
 
 		y += ROW + 4;
-		section("Models", y);
+		section("Coins and gems that pop out", y);
 		y += 11;
 		dropdown(c3(0), y, bw, "Coins", PristineFx.COIN_STYLES, null, () -> cfg.funCoinStyle, v -> cfg.funCoinStyle = v,
 				"Classic: the spinning box coins. Round 3D: shiny round coins with a rim.");
@@ -324,38 +333,38 @@ public final class GlassConfigScreen extends Screen {
 				() -> cfg.funRainbowSpread, v -> cfg.funRainbowSpread = v) - ROW;
 
 		y += ROW + 4;
-		section("Sound & tracker", y);
+		section("Proc sounds", y);
 		y += 11;
-		addRenderableWidget(toggle(c3(0), y, bw, "Sounds", () -> cfg.funSounds, v -> cfg.funSounds = v,
-				"Coin clinks and chimes, louder and fancier for bigger procs. Only you hear them."));
-		funSoundDropdown(c3(1), y, bw, "Sound");
-		addRenderableWidget(new IntSlider(c3(2), y, bw, "Volume", 0, 100, 5, cfg.funVolume, v -> v + "%",
-				v -> cfg.funVolume = v));
+		addRenderableWidget(toggle(c3(0), y, bw, "Proc sounds", () -> cfg.funSounds, v -> cfg.funSounds = v,
+				"Play a sound for every PRISTINE! proc, louder and fancier for bigger ones. Only you hear them."));
+		funSoundDropdown(c3(1), y, bw, "Style");
+		tipped(new IntSlider(c3(2), y, bw, "Volume", 0, 100, 5, cfg.funVolume, v -> v + "%",
+				v -> cfg.funVolume = v), "How loud the mod's sounds are: procs, combo and gemstone breaks. Chests have their own (Powder tab).");
 		y += ROW;
-		addRenderableWidget(toggle(c3(0), y, bw, "Pitch up", () -> cfg.procPitch, v -> cfg.procPitch = v,
-				"Procs in a row play higher and higher, a step each, until the max. "
-						+ "\"In a row\" is set below: timed or back-to-back gemstones. Works with sound packs too."));
-		IntSlider step = new IntSlider(c3(1), y, bw, "Step", 1, 25, 1, cfg.procPitchStep, v -> "+" + v + "%",
+		addRenderableWidget(toggle(c3(0), y, bw, "Rising pitch", () -> cfg.procPitch, v -> cfg.procPitch = v,
+				"Procs in a row (a streak) sound higher and higher. "
+						+ "What counts as a streak is set below. Works with sound packs too."));
+		IntSlider step = new IntSlider(c3(1), y, bw, "Each proc", 1, 25, 1, cfg.procPitchStep, v -> "+" + v + "%",
 				v -> cfg.procPitchStep = v);
 		step.setTooltip(Tooltip.create(Component.literal("How much higher each proc in a row gets. "
 				+ "About 6% is one semitone, 12% two.")));
 		addRenderableWidget(step);
-		IntSlider max = new IntSlider(c3(2), y, bw, "Max", 5, 100, 5, cfg.procPitchMax, v -> "+" + v + "%",
+		IntSlider max = new IntSlider(c3(2), y, bw, "Highest", 5, 100, 5, cfg.procPitchMax, v -> "+" + v + "%",
 				v -> cfg.procPitchMax = v);
 		max.setTooltip(Tooltip.create(Component.literal("The highest it goes. +100% = an octave up.")));
 		addRenderableWidget(max);
 		y += ROW;
-		dropdown(c3(0), y, bw, "In a row", PITCH_MODES, null, () -> cfg.procPitchMode, v -> {
+		dropdown(c3(0), y, bw, "Streak by", PITCH_MODES, null, () -> cfg.procPitchMode, v -> {
 			cfg.procPitchMode = v;
 			rebuildWidgets();
-		}, "What counts as procs in a row.\nTimed: each proc within the reset time of the last one, no matter how many "
-				+ "gemstones you broke between.\nBack-to-back: procs on gemstones right after each other; a gemstone "
-				+ "without a proc resets it (or after the misses you allow).");
+		}, "What keeps the pitch rising.\nTime: the next proc comes soon enough, no matter how many "
+				+ "gemstones you broke between.\nGems: the next gemstone procs too; one "
+				+ "without a proc starts over (or a few, if you allow misses).");
 		if (cfg.procPitchMode == 1) {
-			IntSlider misses = new IntSlider(c3(1), y, bw, "Misses", 0, 10, 1, cfg.procPitchMisses,
-					v -> v == 0 ? "none" : v + " gem" + (v == 1 ? "" : "s"), v -> cfg.procPitchMisses = v);
+			IntSlider misses = new IntSlider(c3(1), y, bw, "Allow misses", 0, 10, 1, cfg.procPitchMisses,
+					v -> Integer.toString(v), v -> cfg.procPitchMisses = v);
 			misses.setTooltip(Tooltip.create(Component.literal("Gemstones without a proc allowed between two procs "
-					+ "before it starts low again. None = strict back-to-back.")));
+					+ "before it starts low again.")));
 			addRenderableWidget(misses);
 		} else {
 			IntSlider window = new IntSlider(c3(1), y, bw, "Resets after", 2, 120, 1, cfg.procPitchWindow,
@@ -364,41 +373,51 @@ public final class GlassConfigScreen extends Screen {
 					+ "starts again at normal pitch.")));
 			addRenderableWidget(window);
 		}
-		addRenderableWidget(Button.builder(Component.literal("Hear the climb"), b -> {
+		addRenderableWidget(Button.builder(Component.literal("Test rising pitch"), b -> {
 					onClose();
 					PristineFx.previewStreak();
 				})
 				.bounds(c3(2), y, bw, 20)
 				.tooltip(Tooltip.create(Component.literal("Close the menu and play 8 procs in a row, so you hear the pitch go up.")))
 				.build());
-		y += ROW;
-		addRenderableWidget(toggle(c3(0), y, bw, "Break sound", () -> cfg.funBreakSound, v -> cfg.funBreakSound = v,
-				"Replace the glass break sound (gemstones are glass) near you with a nicer one that matches the sound style."));
-		addRenderableWidget(toggle(c3(1), y, bw, "Tracker", () -> cfg.trackerHud, v -> cfg.trackerHud = v,
-				"A box on your screen counting procs by size (1x .. 5x+), gemstones broken without a proc, "
-						+ "and the coins your procs were worth."));
-		addRenderableWidget(Button.builder(Component.literal("Move / resize HUD..."),
+		y += ROW + 4;
+		section("Gemstone break sound", y);
+		y += 11;
+		addRenderableWidget(toggle(c2(0), y, half, "Custom break sound", () -> cfg.funBreakSound, v -> cfg.funBreakSound = v,
+				"ON: gemstones you break play a sound from Glass Addons that matches your proc sound style.\nOFF: they sound like "
+						+ "they normally do on Hypixel."));
+		addRenderableWidget(toggle(c2(1), y, half, "Mute vanilla glass", () -> cfg.muteGlassBreak, v -> cfg.muteGlassBreak = v,
+				"ON: you never hear Minecraft's own glass breaking sound, from any glass block.\nCustom break sound still plays."));
+
+		y += ROW + 4;
+		section("Pristine tracker (box on your screen)", y);
+		y += 11;
+		addRenderableWidget(toggle(c3(0), y, bw, "Show tracker", () -> cfg.trackerHud, v -> cfg.trackerHud = v,
+				"A box on your screen that counts:\n- all gemstones mined (yours + Gemstone Spread)\n- procs by size (1x .. 5x+) and "
+						+ "breaks without one, each with its % of the gemstones you broke yourself\n- how often Gemstone Spread "
+						+ "went off, and the gemstones it broke\n- the coins your procs were worth"));
+		addRenderableWidget(Button.builder(Component.literal("Move / resize HUD"),
 						b -> minecraft.gui.setScreen(new TrackerEditScreen(this)))
-				.bounds(c3(2), y, bw, 20)
+				.bounds(c3(1), y, bw, 20)
 				.tooltip(Tooltip.create(Component.literal("Drag the tracker where you want it; scroll over it to resize.")))
 				.build());
-		y += ROW;
 		addRenderableWidget(Button.builder(Component.literal("Reset counts"), b -> {
 					ProcTracker.reset();
 					setStatus("Tracker counts reset", GREEN);
 				})
-				.bounds(c3(0), y, bw, 20)
-				.tooltip(Tooltip.create(Component.literal("Start counting procs from zero.")))
+				.bounds(c3(2), y, bw, 20)
+				.tooltip(Tooltip.create(Component.literal("Set every number in the tracker back to zero.")))
 				.build());
+		y += ROW;
 		double normal = PristineFx.normalAmount();
 		String learned = normal > 0
 				? String.format(java.util.Locale.ROOT, "Normal proc now: ~%.1f gemstones.", normal)
 				: "Not learned yet (needs a Flawed PRISTINE! proc).";
-		addRenderableWidget(Button.builder(Component.literal("Relearn normal proc size"), b -> {
+		addRenderableWidget(Button.builder(Component.literal("Relearn 1x procs"), b -> {
 					PristineFx.forgetNormal();
 					setStatus("Will learn the normal proc size from your next procs", GREEN);
 				})
-				.bounds(c3(1), y, bw * 2 + 4, 20)
+				.bounds(c3(0), y, bw, 20)
 				.tooltip(Tooltip.create(Component.literal(
 						"The mod learns what a normal (1x) proc is from the smallest ones you get; bigger ones count as "
 								+ "2x, 3x, ... Use this after your Pristine stat changes.\n" + learned)))
@@ -406,7 +425,7 @@ public final class GlassConfigScreen extends Screen {
 		bottomBar(false);
 	}
 
-	private static final String[] PITCH_MODES = {"Timed", "Back-to-back"};
+	private static final String[] PITCH_MODES = {"Time", "Gems"};
 	private static final String[] METER_NAMES = {"Off", "Classic", "Counter"};
 	private static final int[] METER_COLORS = {RED, GREEN, 0xFFFF80C0};
 	private static final String[] STEP_NAMES = {"25", "50", "75", "100"};
@@ -418,24 +437,24 @@ public final class GlassConfigScreen extends Screen {
 		int y = 32 - pageScroll;
 		section("Gemstone combo", y);
 		y += 11;
-		addRenderableWidget(toggle(c3(0), y, bw, "Combo", () -> cfg.comboEnabled, v -> {
+		addRenderableWidget(toggle(c3(0), y, bw, "Gem combo", () -> cfg.comboEnabled, v -> {
 			cfg.comboEnabled = v;
 			if (!v) ComboFx.clear();
-		}, "Every gemstone you break adds to your combo, including the ones Gemstone Spread breaks with it. "
-				+ "PRISTINE! procs add a bonus (1x +2, 2x +5, 3x +10, 4x +20, 5x +40). Stop breaking gemstones "
-				+ "for a few seconds and it drops."));
+		}, "Every gemstone you break adds to your combo, including the ones Gemstone Spread breaks with it.  "
+				+ "Stop breaking gemstones for a few seconds and it ends."));
 		dropdown(c3(1), y, bw, "Meter", METER_NAMES, METER_COLORS, () -> cfg.comboHud ? 1 + cfg.comboMeterStyle : 0, v -> {
 			cfg.comboHud = v > 0;
 			if (v > 0) cfg.comboMeterStyle = v - 1;
 		}, "How the combo shows on your screen.\nClassic: a style meter with a rank (D ... SSS, PRISTINE) that goes up "
 				+ "the faster you break gemstones, the combo, your best and a timer bar.\nCounter: a big combo number in the "
 				+ "corner that bounces on every gemstone, with an echo that pops off it (rhythm-game style).\nOff: no meter.");
-		dropdown(c3(2), y, bw, "Every", STEP_NAMES, null, () -> cfg.comboStep, v -> cfg.comboStep = v,
-				"Pop up the combo with a sound every this many. Every 250 is special, every 1000 is super special.");
+		dropdown(c3(2), y, bw, "Popup every", STEP_NAMES, null, () -> cfg.comboStep, v -> cfg.comboStep = v,
+				"Show your combo in big text with a sound each time it grows by this many gemstones. Every 250 is special, "
+						+ "every 1000 is super special.");
 		y += ROW;
-		addRenderableWidget(new IntSlider(c3(0), y, bw, "Timeout", 2, 30, 1, cfg.comboTimeout, v -> v + "s",
-				v -> cfg.comboTimeout = v));
-		addRenderableWidget(Button.builder(Component.literal("Move / resize HUD..."),
+		tipped(new IntSlider(c3(0), y, bw, "Ends after", 2, 30, 1, cfg.comboTimeout, v -> v + "s",
+				v -> cfg.comboTimeout = v), "Your combo ends when you don't break a gemstone for this long.");
+		addRenderableWidget(Button.builder(Component.literal("Move / resize HUD"),
 						b -> minecraft.gui.setScreen(new TrackerEditScreen(this)))
 				.bounds(c3(1), y, bw, 20)
 				.tooltip(Tooltip.create(Component.literal("Drag the combo meter (and tracker) where you want them; scroll to resize.")))
@@ -450,19 +469,19 @@ public final class GlassConfigScreen extends Screen {
 				.build());
 
 		y += ROW;
-		addRenderableWidget(toggle(c3(0), y, bw, "In world", () -> cfg.comboWorld, v -> cfg.comboWorld = v,
+		addRenderableWidget(toggle(c3(0), y, bw, "3D popups", () -> cfg.comboWorld, v -> cfg.comboWorld = v,
 				"Combo popups float above the block you mined, big and tilted, with light rays and shards "
 						+ "(rings and a light pillar for the big ones). OFF: they pop up on your screen instead."));
-		addRenderableWidget(toggle(c3(1), y, bw, "Blocks only", () -> cfg.comboBlocksOnly, v -> cfg.comboBlocksOnly = v,
-				"ON: the combo counts only broken blocks (a proc's block is +1 like any other). Procs still push "
-						+ "your rank up, more for bigger ones. OFF: procs also add bonus combo (1x +2 ... 5x +40)."));
+		addRenderableWidget(toggle(c3(1), y, bw, "Proc bonus", () -> !cfg.comboBlocksOnly, v -> cfg.comboBlocksOnly = !v,
+				"ON: PRISTINE! procs add extra combo (1x +2, 2x +5, 3x +10, 4x +20, 5x +40).\nOFF: every gemstone is just +1. "
+						+ "Procs push your rank up either way."));
 		comboSoundDropdown(c3(2), y, bw, "Sound");
 
 		y += ROW;
 		addRenderableWidget(toggle(c3(0), y, bw, "Ability glow", () -> cfg.comboAbilityBorder, v -> cfg.comboAbilityBorder = v,
 				"While a mining ability (Mining Speed Boost, ...) is active, the meter gets a flowing rainbow border. "
 						+ "Turns off when chat says it expired."));
-		addRenderableWidget(toggle(c3(1), y, bw, "Grow", () -> cfg.comboTextGrow, v -> cfg.comboTextGrow = v,
+		addRenderableWidget(toggle(c3(1), y, bw, "Popups grow", () -> cfg.comboTextGrow, v -> cfg.comboTextGrow = v,
 				"Popups get bigger the higher your combo is (up to about twice as big)."));
 		Dropdown test = dropdown(c3(2), y, bw, "Test", COMBO_TESTS, COMBO_TEST_COLORS, null, v -> {
 			onClose();
@@ -499,18 +518,18 @@ public final class GlassConfigScreen extends Screen {
 				+ "meter (D, C, B, A, S, SS, TASSS) and earn points; slow breaks, letting go and dawdling drain it."));
 		addRenderableWidget(toggle(c3(1), y, bw, "Rank sounds", () -> cfg.styleSounds, v -> cfg.styleSounds = v,
 				"Play the combo rank-up sound when your style rank goes up."));
-		addRenderableWidget(Button.builder(Component.literal("Move / resize HUD..."),
+		addRenderableWidget(Button.builder(Component.literal("Move / resize HUD"),
 						b -> minecraft.gui.setScreen(new TrackerEditScreen(this)))
 				.bounds(c3(2), y, bw, 20)
 				.tooltip(Tooltip.create(Component.literal("Drag the style meter where you want it; scroll over it to resize.")))
 				.build());
 		y += ROW;
-		dropdown(c3(0), y, bw, "Over", WINDOW_NAMES, null, () -> {
+		dropdown(c3(0), y, bw, "Avg of", WINDOW_NAMES, null, () -> {
 					int best = 0;
 					for (int i = 0; i < WINDOW_SECONDS.length; i++) if (WINDOW_SECONDS[i] == cfg.styleWindow) best = i;
 					return best;
 				}, v -> cfg.styleWindow = WINDOW_SECONDS[v],
-				"How far back the efficiency % looks: the last 30 seconds up to the last hour, or your whole session. "
+				"Which stretch of mining the efficiency % is for: the last 30 seconds up to the last hour, or your whole session. "
 						+ "Past sessions are kept in History.");
 		IntSlider end = new IntSlider(c3(1), y, bw, "Session ends", 10, 300, 10, cfg.styleSessionEnd, v -> v + "s",
 				v -> cfg.styleSessionEnd = v);
@@ -591,26 +610,227 @@ public final class GlassConfigScreen extends Screen {
 	private int textSettings(int y, String what, IntSupplier hue, IntConsumer setHue, IntSupplier size, IntConsumer setSize,
 			IntSupplier dur, IntConsumer setDur, IntSupplier rb, IntConsumer setRb, IntSupplier speed, IntConsumer setSpeed,
 			IntSupplier spread, IntConsumer setSpread) {
-		IntSlider color = new IntSlider(c3(0), y, bw, "Color", 0, 360, 5, hue.getAsInt(), v -> v == 0 ? "auto" : v + "°",
+		IntSlider color = new IntSlider(c3(0), y, bw, "Text color", 0, 360, 5, hue.getAsInt(), v -> v == 0 ? "auto" : v + "°",
 				setHue, v -> v == 0 ? GOLD : 0xFF000000 | java.awt.Color.HSBtoRGB(v / 360f, 0.75f, 1f));
 		color.setTooltip(Tooltip.create(Component.literal("Color of " + what + ". auto = the normal colors (they change "
 				+ "with proc size / milestone). Any other value keeps the shines and flashes, in your color.")));
 		addRenderableWidget(color);
-		addRenderableWidget(new IntSlider(c3(1), y, bw, "Size", 50, 250, 10, size.getAsInt(), v -> v + "%", setSize));
-		IntSlider d = new IntSlider(c3(2), y, bw, "Duration", 50, 300, 10, dur.getAsInt(), v -> v + "%", setDur);
-		d.setTooltip(Tooltip.create(Component.literal("How long " + what + " stays on screen.")));
+		tipped(new IntSlider(c3(1), y, bw, "Text size", 50, 250, 10, size.getAsInt(), v -> v + "%", setSize), "How big " + what + " is.");
+		IntSlider d = new IntSlider(c3(2), y, bw, "Stays for", 50, 300, 10, dur.getAsInt(), v -> v + "%", setDur);
+		d.setTooltip(Tooltip.create(Component.literal("How long " + what + " stays visible. 100% = normal.")));
 		addRenderableWidget(d);
 		y += ROW;
 		dropdown(c3(0), y, bw, "Rainbow", ComboFx.RAINBOW_MODES, RAINBOW_COLORS, rb, setRb,
 				"Rainbow " + what + " (overrides Color).\nFlowing: colors flow across the letters.\n"
 						+ "Cycling: the whole text shifts through the colors together.\n"
 						+ "Sparkle: every letter flickers to random colors, with white glints.");
-		addRenderableWidget(new IntSlider(c3(1), y, bw, "Speed", 10, 400, 10, speed.getAsInt(), v -> v + "%", setSpeed));
-		IntSlider sp = new IntSlider(c3(2), y, bw, "Spread", 0, 300, 10, spread.getAsInt(), v -> v + "%", setSpread);
-		sp.setTooltip(Tooltip.create(Component.literal("How different neighboring letters are. 0% = one color at a time.")));
+		tipped(new IntSlider(c3(1), y, bw, "Color speed", 10, 400, 10, speed.getAsInt(), v -> v + "%", setSpeed),
+				"With Rainbow on: how fast the colors move.");
+		IntSlider sp = new IntSlider(c3(2), y, bw, "Color mix", 0, 300, 10, spread.getAsInt(), v -> v + "%", setSpread);
+		sp.setTooltip(Tooltip.create(Component.literal("With Rainbow on: how different the colors of letters next to each other are. 0% = all letters the same color.")));
 		addRenderableWidget(sp);
 		return y + ROW;
 	}
+
+	private static final String[] CHEST_TESTS = {"160: common", "480: uncommon", "960: uncommon", "2,100: rare", "4,200: rare"};
+	private static final String[] EVENT_NAMES = {"Detect", "Always on", "Off"};
+	private static final int[] EVENT_COLORS = {GREEN, 0xFFFF7BF5, RED};
+	private static final String[] SPAWN_SOUNDS = {"Glass Addons sound", "Hypixel's sound", "No sound"};
+	private static final int[] SPAWN_COLORS = {GREEN, YELLOW, RED};
+
+	private void initPowderPage() {
+		int y = 32 - pageScroll;
+		section("Treasure chests (Crystal Hollows)", y);
+		y += 11;
+		addRenderableWidget(toggle(c2(0), y, half, "Chest burst", () -> cfg.chestBurst, v -> cfg.chestBurst = v,
+				"When you open a treasure chest you dug up, it disappears and bursts into coins and crystals with its Gemstone "
+						+ "Powder on top. The burst and its sound grow with the powder. Its look, text and sound are set below."));
+		Dropdown test = dropdown(c2(1), y, half, "Test chest", CHEST_TESTS, TEST_COLORS, null, v -> {
+			onClose();
+			Powder.preview(v + 1);
+		}, "Close the menu and burst a pretend chest with this much powder (before your buff) on the block you look at.");
+		test.button.setMessage(Component.literal("Test chest ▾"));
+
+		y += ROW + 4;
+		section("Chest look", y);
+		y += 11;
+		GlassConfig.BurstStyle cs = cfg.burstStyle(true);
+		dropdown(c3(0), y, bw, "Look", PristineFx.LOOKS, null, () -> cs.look, v -> cs.look = v,
+				"What chests burst into, separate from pristine procs.\nGems & Coins: both. Coin Rain: only coins. "
+						+ "Crystals: only gems. Blocky: the box coins and gems.");
+		dropdown(c3(1), y, bw, "Coins", PristineFx.COIN_STYLES, null, () -> cs.coinStyle, v -> cs.coinStyle = v,
+				"Classic: the spinning box coins. Round 3D: shiny round coins with a rim.");
+		addRenderableWidget(new IntSlider(c3(2), y, bw, "Coin hue", 0, 355, 5, cs.coinHue,
+				v -> v == 0 ? "gold" : "+" + v + "°", v -> cs.coinHue = v,
+				v -> 0xFF000000 | GemModels.hueShift(0xFFD21E, v)));
+		y += ROW;
+		addRenderableWidget(new IntSlider(c3(0), y, bw, "Coin size", 50, 200, 10, cs.coinSize, v -> v + "%",
+				v -> cs.coinSize = v));
+		addRenderableWidget(new IntSlider(c3(1), y, bw, "Coin opacity", 10, 100, 5, cs.coinOpacity, v -> v + "%",
+				v -> cs.coinOpacity = v));
+		addRenderableWidget(new IntSlider(c3(2), y, bw, "Gem opacity", 20, 100, 5, cs.gemOpacity, v -> v + "%",
+				v -> cs.gemOpacity = v));
+
+		y += ROW + 4;
+		section("Chest text", y);
+		y += 11;
+		y = textSettings(y, "the powder text", () -> cs.textHue, v -> cs.textHue = v, () -> cs.textSize,
+				v -> cs.textSize = v, () -> cs.textDuration, v -> cs.textDuration = v, () -> cs.rainbow,
+				v -> cs.rainbow = v, () -> cs.rainbowSpeed, v -> cs.rainbowSpeed = v,
+				() -> cs.rainbowSpread, v -> cs.rainbowSpread = v);
+		addRenderableWidget(toggle(c3(0), y, bw, "Powder text", () -> cs.text, v -> cs.text = v,
+				"Show \"+1,642 powder\" (and \"UNCOMMON POWDER!\") above the chest."));
+		addRenderableWidget(Button.builder(Component.literal("Copy from Coins tab"), b -> {
+					cfg.copyProcsToChests();
+					rebuildWidgets();
+					setStatus("Chests now look and sound like your pristine procs", GREEN);
+				})
+				.bounds(c3(1), y, bw * 2 + 4, 20)
+				.tooltip(Tooltip.create(Component.literal("Set every chest look, text and sound setting here to what you have on the "
+						+ "Coins tab.")))
+				.build());
+
+		y += ROW + 4;
+		section("Chest sounds", y);
+		y += 11;
+		addRenderableWidget(toggle(c3(0), y, bw, "Burst sounds", () -> cs.sounds, v -> cs.sounds = v,
+				"Sounds when a chest bursts, fancier the more powder it had. Only you hear them."));
+		String[] packs = CustomSounds.names();
+		int builtIn = PristineFx.SOUND_PROFILES.length;
+		dropdown(c3(1), y, bw, "Style", withPacks(PristineFx.SOUND_PROFILES, packs), packColors(builtIn, packs.length, null),
+				() -> packIndex(cs.soundPack, packs, builtIn, cs.soundProfile), v -> {
+					if (v < builtIn) {
+						cs.soundProfile = v;
+						cs.soundPack = "";
+					} else {
+						cs.soundPack = packs[v - builtIn];
+						CustomSounds.preload(cs.soundPack);
+					}
+					PristineFx.previewChestSound(2);
+				}, "The sound style of chests, separate from pristine procs.\n♪ = your own sound packs (see the Help tab).");
+		addRenderableWidget(new IntSlider(c3(2), y, bw, "Volume", 0, 100, 5, cs.volume, v -> v + "%", v -> cs.volume = v));
+		y += ROW;
+		dropdown(left, y, FULL, "When a chest spawns", SPAWN_SOUNDS, SPAWN_COLORS, () -> cfg.chestSpawnSound, v -> {
+			cfg.chestSpawnSound = v;
+			if (v == 0) PristineFx.chestFoundSound();
+		}, "The sound you hear when a treasure chest spawns.\nGlass Addons sound: a jingle in the chest sound style above, instead "
+				+ "of Hypixel's.\nHypixel's sound: the normal level up sound.\nNo sound: silent.");
+
+		y += ROW + 4;
+		section("Powder buff", y);
+		y += 11;
+		EditBox buff = new EditBox(font, c3(0), y, bw, 20, Component.literal("Powder buff %"));
+		buff.setMaxLength(4);
+		buff.setHint(Component.literal("Buff %: detect").withColor(GRAY));
+		buff.setValue(cfg.powderBuff < 0 ? "" : Integer.toString(cfg.powderBuff));
+		buff.setResponder(v -> {
+			String digits = v.replaceAll("[^0-9]", "");
+			cfg.powderBuff = digits.isEmpty() ? -1 : Math.min(1000, Integer.parseInt(digits));
+			if (buffNote != null) buffNote[0] = fit(Powder.buffStatus());
+		});
+		buff.setTooltip(Tooltip.create(Component.literal("Your extra Gemstone Powder in %, e.g. 71. Used to work out how rare a "
+				+ "chest's powder was before your buffs.\nEmpty = detect: the Powder Buff perk (open /hotm once), your drill, "
+				+ "a powder accessory (open your Accessory Bag once) and a legendary Scatha (pet in the tab list, or "
+				+ "Autopet).\nDon't count the 2x event in.")));
+		addRenderableWidget(buff);
+		dropdown(c3(1), y, bw, "2x event", EVENT_NAMES, EVENT_COLORS, () -> cfg.powderEvent, v -> cfg.powderEvent = v,
+				"The 2x Powder mining event.\nDetect: from chat, the boss bar and the tab list.");
+		addRenderableWidget(toggle(c3(2), y, bw, "Chat shows 2x", () -> cfg.powderChatDoubled, v -> cfg.powderChatDoubled = v,
+				"During 2x Powder: ON if the amount in the chest's chat message is already doubled. If chests look too rare or "
+						+ "too small during the event, switch this."));
+		y += ROW + 1;
+		note(Powder.buffStatus(), Powder.buffKnown() ? GREEN : YELLOW, y);
+		buffNote = notes.getLast();
+		y += 10;
+		note((Powder.inHollows() ? "You're in the Crystal Hollows. " : "You're not in the Crystal Hollows. ")
+				+ (Powder.doubled() ? "2x Powder is on." : "2x Powder is off."), GRAY, y);
+		y += 10;
+		note(Powder.lastChestText(), GRAY, y);
+
+		y += 14;
+		section("While you powder mine (Crystal Hollows)", y);
+		y += 11;
+		addRenderableWidget(toggle(c2(0), y, half, "Hardstone combo", () -> cfg.powderCombo, v -> {
+			cfg.powderCombo = v;
+			if (!v) PowderCombo.clear();
+		}, "A combo meter just for powder mining: +1 for every hard stone you break. Shows the chests you dug up, their powder "
+				+ "and how many blocks since the last one. Separate from the gemstone combo, and silent."));
+		tipped(new IntSlider(c2(1), y, half, "Combo ends after", 2, 30, 1, cfg.powderComboTimeout, v -> v + "s",
+				v -> cfg.powderComboTimeout = v), "The hardstone combo ends when you don't break hard stone for this long.");
+		y += ROW;
+		addRenderableWidget(toggle(c2(0), y, half, "Hide gem meters", () -> cfg.powderNoGemMeters, v -> cfg.powderNoGemMeters = v,
+				"Turn the gemstone combo and the style meter off while you're powder mining: no meters, popups or sounds from them.\n"
+						+ "Starts after 20 hardstone in 10 seconds or when a treasure chest spawns, and ends 15 seconds after your last "
+						+ "hardstone or chest."));
+		addRenderableWidget(toggle(c2(1), y, half, "Hide highlights", () -> cfg.powderNoHighlights, v -> cfg.powderNoHighlights = v,
+				"Hide gemstone highlights, block counts and the path while you're powder mining.\nStarts after 20 hardstone in 10 "
+						+ "seconds or when a treasure chest spawns. They come back 15 seconds after your last hardstone or chest."));
+		y += ROW;
+		addRenderableWidget(Button.builder(Component.literal("Move / resize HUD"),
+						b -> minecraft.gui.setScreen(new TrackerEditScreen(this)))
+				.bounds(c3(0), y, bw, 20)
+				.tooltip(Tooltip.create(Component.literal("Drag the hardstone combo where you want it; scroll over it to resize.")))
+				.build());
+		addRenderableWidget(Button.builder(Component.literal("Reset best"), b -> {
+					cfg.powderComboBest = 0;
+					setStatus("Best hardstone combo reset", GREEN);
+				})
+				.bounds(c3(1), y, bw, 20)
+				.tooltip(Tooltip.create(Component.literal(String.format(java.util.Locale.ROOT,
+						"Forget your highest hardstone combo (now %,d).", cfg.powderComboBest))))
+				.build());
+
+		y += ROW + 4;
+		section("Mithril powder", y);
+		y += 11;
+		addRenderableWidget(toggle(c3(0), y, bw, "Popups", () -> cfg.mithrilPopups, v -> {
+			cfg.mithrilPopups = v;
+			rebuildWidgets();
+		}, "Show about how much Mithril Powder each mithril block gave you, above the block. Blocks broken by Mining Spread count "
+				+ "too.\nIt's an estimate: Hypixel only shows your total, so the mod shares what you gained over the blocks you "
+				+ "broke lately. Blue mithril is worth more than green, green more than gray."));
+		tipped(new IntSlider(c3(1), y, bw, "Text size", 50, 250, 10, cfg.mithrilPopupSize, v -> v + "%",
+				v -> cfg.mithrilPopupSize = v), "How big the powder numbers above the blocks are.");
+		addRenderableWidget(Button.builder(Component.literal("Relearn powder"), b -> {
+					Mithril.relearn();
+					rebuildWidgets();
+					setStatus("Will learn from the next blocks you break", GREEN);
+				})
+				.bounds(c3(2), y, bw, 20)
+				.tooltip(Tooltip.create(Component.literal("Forget what was learned and start again, e.g. after big changes to your "
+						+ "gear or Heart of the Mountain. Small changes are picked up by themselves.")))
+				.build());
+		y += ROW + 1;
+		note(Mithril.rateText(), WHITE, y);
+		y += 10;
+		if (cfg.mithrilPopups) {
+			note(Mithril.totalText(), Mithril.totalKnown() ? GREEN : GRAY, y);
+			y += 12;
+		}
+		y += 4;
+		section("Mithril break sound", y);
+		y += 11;
+		addRenderableWidget(toggle(c2(0), y, half, "Custom break sound", () -> cfg.mithrilSound, v -> {
+			cfg.mithrilSound = v;
+			if (v) mithrilPreview();
+		}, "Play one of the mod's sounds when you break mithril, instead of the normal block sound."));
+		mithrilSoundDropdown(c2(1), y, half);
+		y += ROW;
+		tipped(new IntSlider(c3(0), y, bw, "Volume", 0, 100, 5, cfg.mithrilSoundVolume, v -> v + "%", v -> {
+			cfg.mithrilSoundVolume = v;
+			mithrilPreview();
+		}), "How loud the mithril break sound is.");
+		tipped(new IntSlider(c3(1), y, bw, "Pitch", 50, 200, 5, cfg.mithrilSoundPitch, v -> v + "%", v -> {
+			cfg.mithrilSoundPitch = v;
+			mithrilPreview();
+		}), "Lower = deeper, higher = brighter. 100% is the normal pitch of the style.");
+		addRenderableWidget(toggle(c3(2), y, bw, "On spread", () -> cfg.mithrilSoundSpread, v -> cfg.mithrilSoundSpread = v,
+				"Blocks broken by Mining Spread make the sound too: quieter, one after another, each a little higher."));
+		bottomBar(false);
+	}
+
+	/** The powder buff line, updated while you type. */
+	private Object[] buffNote;
 
 	private void initMiscPage() {
 		int y = 32 - pageScroll;
@@ -621,10 +841,10 @@ public final class GlassConfigScreen extends Screen {
 		particles.setTooltip(Tooltip.create(Component.literal(
 				"Don't draw particles (block breaking, smoke, ...) this close to you.")));
 		addRenderableWidget(particles);
-		addRenderableWidget(toggle(c3(1), y, bw, "No cold", () -> cfg.noColdOverlay, v -> cfg.noColdOverlay = v,
-				"Disable the frosty overlay you get when freezing in powder snow."));
-		addRenderableWidget(toggle(c3(2), y, bw, "No fire", () -> cfg.noFireOverlay, v -> cfg.noFireOverlay = v,
-				"Disable the flames over your screen while you're on fire."));
+		addRenderableWidget(toggle(c3(1), y, bw, "Hide frost", () -> cfg.noColdOverlay, v -> cfg.noColdOverlay = v,
+				"Hide the frosty overlay you get when freezing in powder snow."));
+		addRenderableWidget(toggle(c3(2), y, bw, "Hide fire", () -> cfg.noFireOverlay, v -> cfg.noFireOverlay = v,
+				"Hide the flames over your screen while you're on fire."));
 
 		y += ROW + 4;
 		section("Auto message", y);
@@ -661,7 +881,7 @@ public final class GlassConfigScreen extends Screen {
 				? Component.literal("Contributor").withStyle(s -> s.withFont(ContributorCosmetics.GLASS_FONT))
 				: ContributorCosmetics.decorate(Component.literal(String.join("  ", known)).withColor(WHITE));
 		notes.add(new Object[] {Component.literal(cfg.contributorCosmetics ? "Looks like: " : "Off: ").append(sample),
-				GRAY, c3(2), y + 6});
+				GRAY, left, y + ROW + 1});
 		bottomBar(true);
 	}
 
@@ -718,8 +938,34 @@ public final class GlassConfigScreen extends Screen {
 					PristineFx.previewSound(1);
 					if (page == PACKS) rebuildWidgets();
 				}, "Classic: coin clinks + chimes. Arcade: 8-bit blips and fanfares. Chimes: soft bells and amethyst. "
-						+ "Casino: coin waterfalls and a jackpot. Bricks: plastic bricks. 4x and 5x get their own big "
+						+ "Casino: coin waterfalls and a jackpot. Bricks: plastic bricks. Winter: icicles, frost and sleigh bells. 4x and 5x get their own big "
 						+ "sounds in every style.\n♪ = your own sound packs (see the Help tab).");
+	}
+
+	private static long previewedAt;
+
+	/** Hear the mithril break sound (not on every pixel of a slider). */
+	private void mithrilPreview() {
+		long now = System.currentTimeMillis();
+		if (now - previewedAt < 120 || minecraft.player == null) return;
+		previewedAt = now;
+		PristineFx.mithrilSound(minecraft.player.getEyePosition(), 1f, 1f);
+	}
+
+	private void mithrilSoundDropdown(int x, int y, int w) {
+		String[] packs = CustomSounds.names();
+		int n = PristineFx.SOUND_PROFILES.length;
+		dropdown(x, y, w, "Sound", withPacks(PristineFx.SOUND_PROFILES, packs), packColors(n, packs.length, null),
+				() -> packIndex(cfg.mithrilSoundPack, packs, n, cfg.mithrilSoundProfile), v -> {
+					if (v < n) {
+						cfg.mithrilSoundProfile = v;
+						cfg.mithrilSoundPack = "";
+					} else {
+						cfg.mithrilSoundPack = packs[v - n];
+						CustomSounds.preload(cfg.mithrilSoundPack);
+					}
+					mithrilPreview();
+				}, "The break sound of this style. ♪ = your own sound packs: they need a \"break\" file (see the Help tab).");
 	}
 
 	private void comboSoundDropdown(int x, int y, int w, String label) {
@@ -737,7 +983,7 @@ public final class GlassConfigScreen extends Screen {
 					PristineFx.comboSound(0, 50);
 					if (page == PACKS) rebuildWidgets();
 				}, "Combo sounds. Match Coins: same as your Coins sound (style or pack). Classic: amethyst and chimes. "
-						+ "Arcade: 8-bit jingles with drums. Chimes: bells. Casino: coins, cowbells and a jackpot siren.\n"
+						+ "Arcade: 8-bit jingles with drums. Chimes: bells. Casino: coins, cowbells and a jackpot siren. Winter: icicles and sleigh bells.\n"
 						+ "♪ = your own sound packs (see the Help tab).");
 	}
 
@@ -745,13 +991,24 @@ public final class GlassConfigScreen extends Screen {
 	private final List<Object[]> notes = new ArrayList<>();
 
 	private void note(String text, int color, int y) {
-		String s = text;
-		if (font.width(s) > FULL) s = font.plainSubstrByWidth(s, FULL - font.width("...")) + "...";
-		notes.add(new Object[] {s, color, left, y});
+		notes.add(new Object[] {fit(text), color, left, y});
+	}
+
+	private String fit(String s) {
+		return font.width(s) <= FULL ? s : font.plainSubstrByWidth(s, FULL - font.width("...")) + "...";
 	}
 
 	private void initPacksPage() {
 		int y = 32 - pageScroll;
+		addRenderableWidget(Button.builder(Component.literal(cfg.showHint ? "Disable hint" : "Enable hint")
+						.withColor(cfg.showHint ? YELLOW : GREEN), b -> {
+					cfg.showHint = !cfg.showHint;
+					rebuildWidgets();
+				})
+				.bounds(left, y, FULL, 26)
+				.tooltip(Tooltip.create(Component.literal("The big \"TIP\" text next to the Blocks, Coins and Combo settings.")))
+				.build());
+		y += 32;
 		section("Sound packs", y);
 		y += 11;
 		funSoundDropdown(c3(0), y, bw, "Coins");
@@ -773,6 +1030,7 @@ public final class GlassConfigScreen extends Screen {
 			java.util.LinkedHashSet<String> shown = new java.util.LinkedHashSet<>();
 			shown.add(cfg.funSoundPack);
 			shown.add(cfg.comboSoundPack);
+			shown.add(cfg.mithrilSoundPack);
 			for (String name : shown) {
 				CustomSounds.Pack p = CustomSounds.find(name);
 				if (p == null) continue;
@@ -843,14 +1101,50 @@ public final class GlassConfigScreen extends Screen {
 		}
 
 		y += 4;
+		section("Rank icons", y);
+		y += 11;
+		String[] ip = CustomIcons.names();
+		String[] iconOptions = new String[ip.length + 1];
+		iconOptions[0] = "Letters";
+		System.arraycopy(ip, 0, iconOptions, 1, ip.length);
+		dropdown(c3(0), y, bw * 2 + 4, "Icons", iconOptions, packColors(1, ip.length, new int[] {GRAY}),
+				() -> packIndex(cfg.iconPack, ip, 1, 0), v -> {
+					cfg.iconPack = v == 0 ? "" : ip[v - 1];
+					rebuildWidgets();
+				}, "Your own .png pictures instead of the rank letters (D, C, B, A, S, ...) on the combo, style and hardstone "
+						+ "meters. Two examples are included; copy one to start your own (see the Help tab).");
+		addRenderableWidget(Button.builder(Component.literal("Open folder"), b -> openFolder(CustomIcons.DIR))
+				.bounds(c3(2), y, bw, 20)
+				.tooltip(Tooltip.create(Component.literal("Open config/glassaddons/iconpacks. Make a folder in there for each "
+						+ "pack with rank_d.png ... rank_sss.png.")))
+				.build());
+		y += ROW + 1;
+		CustomIcons.Pack icons = CustomIcons.find(cfg.iconPack);
+		if (icons == null) {
+			note("Pick an example to see it on your meters, or add your own .png files.", GRAY, y);
+		} else {
+			note(icons.name() + ": " + String.join(", ", icons.files().keySet()), PACK_COLOR, y);
+			List<String> problems = new ArrayList<>(icons.unknown());
+			for (java.nio.file.Path f : icons.files().values()) {
+				if (CustomIcons.error(f) != null) problems.add(f.getFileName() + " (" + CustomIcons.error(f) + ")");
+			}
+			if (!problems.isEmpty()) {
+				y += 10;
+				note("Not used: " + String.join(", ", problems), YELLOW, y);
+			}
+		}
+		y += 10;
+
+		y += 4;
 		section("Packs", y);
 		y += 11;
 		addRenderableWidget(Button.builder(Component.literal("Reload packs"), b -> {
 					CustomSounds.reload();
 					CustomTextures.reload();
+					CustomIcons.reload();
 					rebuildWidgets();
 					setStatus("Packs reloaded: " + CustomSounds.packs().size() + " sound, "
-							+ CustomTextures.packs().size() + " picture", GREEN);
+							+ CustomTextures.packs().size() + " picture, " + CustomIcons.packs().size() + " icon", GREEN);
 				})
 				.bounds(c3(0), y, bw, 20)
 				.tooltip(Tooltip.create(Component.literal("Look for new or changed packs (after you add files).")))
@@ -920,7 +1214,7 @@ public final class GlassConfigScreen extends Screen {
 		help("", WHITE);
 		help("More files for one moment play at random: proc1.ogg, proc1_2.ogg, proc1 (3).mp3 ...", GRAY);
 		help("Missing proc sizes use the next smaller one (proc4 -> proc3 -> ... -> proc). combo_1000 falls back "
-				+ "to combo_250, then combo_milestone; combo_best to combo_milestone.", GRAY);
+				+ "to combo_250, then combo_milestone; combo_best to combo_milestone; chest_found to combo_250.", GRAY);
 		help("Anything else that's missing plays the built-in sound style you had picked before, so a pack with "
 				+ "only proc sounds still has combo sounds.", GRAY);
 
@@ -936,6 +1230,17 @@ public final class GlassConfigScreen extends Screen {
 				+ "off. Coin hue, size and opacity (Coins tab) still work. Anything missing stays the normal 3D model.",
 				GRAY);
 		help("Gem types: " + String.join(", ", GemModels.GEM_TYPES).toLowerCase(java.util.Locale.ROOT) + ".", GRAY);
+
+		heading("Your own rank icons");
+		help("Swap the rank letters on the combo, style and hardstone meters for .png pictures.", WHITE);
+		help("1. Packs tab, Rank icons: press \"Open folder\" (.minecraft/config/glassaddons/iconpacks).", WHITE);
+		help("2. Copy one of the Example folders, rename it, and swap the pictures for yours.", WHITE);
+		help("  rank_d, rank_c, rank_b, rank_a, rank_s, rank_ss, rank_sss  -  used on every meter", WHITE);
+		help("  combo_..., style_..., powder_...  -  just for one meter (e.g. combo_pristine.png, style_tasss.png)", WHITE);
+		help("  chest  -  treasure chests on the hardstone combo", WHITE);
+		help("3. Packs tab: press \"Reload packs\" and pick it under Icons.", WHITE);
+		help("Any size works; 128 to 512 pixels with a see-through background looks best. Ranks without a picture keep "
+				+ "their letter.", GRAY);
 
 		heading("Example");
 		help("  config/glassaddons/soundpacks/My Pack/  break.ogg, proc1.mp3, proc1_2.mp3, proc5.wav, combo_1000.mp3",
@@ -961,8 +1266,20 @@ public final class GlassConfigScreen extends Screen {
 				+ "Time you spend not mining during a session is downtime: it lowers the % and drains the meter. "
 				+ "Stop for longer than \"Session ends\" and the session ends with a summary.", GRAY);
 
+		heading("Powder mining");
+		help("In the Crystal Hollows, the treasure chests you dig up burst into coins and crystals when you open them.", WHITE);
+		help("The powder in chat is divided by your powder buff (and 2x Powder) to see which roll it was: common 80-240, "
+				+ "uncommon 240-1,200, rare 1,200-4,800. Bigger rolls get bigger bursts and sounds.", WHITE);
+		help("Your buff is detected, or type it in on the Powder tab. To detect it, open /hotm once.", GRAY);
+
+		heading("Mithril powder");
+		help("The +number above a mithril block is about how much Mithril Powder it gave you, Mining Spread included.", WHITE);
+		help("Hypixel only shows your total, so the mod shares what you gained over the blocks you broke lately. It needs to see "
+				+ "your total: turn on the Powders widget with /widget. The more you mine, the closer it gets. Until then it's a "
+				+ "guess from the block type and your powder buff.", GRAY);
+
 		heading("The other tabs");
-		help("Highlights / Blocks: which blocks get boxes and how they look. G toggles everything.", GRAY);
+		help("Highlights / Blocks: which blocks get boxes and how they look. Turn the boxes off with Highlights; everything else keeps working. G turns the whole mod on or off.", GRAY);
 		help("Path: a route to the nearest vein.", GRAY);
 		help("Coins: coin bursts, coin text, sounds and the proc tracker. Combo: the gemstone combo meter and its popups. "
 				+ "Style: the mining style meter. Misc: particles, overlays and the mineshaft message.", GRAY);
@@ -1017,6 +1334,78 @@ public final class GlassConfigScreen extends Screen {
 			int barY = top + (h - barH) * helpScroll / max;
 			g.fill(left + FULL + 3, barY, left + FULL + 5, barY + barH, 0xA0FFFFFF);
 		}
+	}
+
+	// ---------------------------------------------------------------- tip beside the settings
+
+	/** Where the text may wrap (after a slash too, so it fits narrow windows). */
+	private static final String[] TIP = {"TIP:", "You", "can", "add", "your", "own", "sounds/", "rank", "icon", "here!"};
+	/** Where the tip is drawn: x, y, width, height; null = not on this tab, or no room beside the settings. */
+	private int[] tipBox;
+
+	/** Breaks the tip into lines at most this wide (font pixels). */
+	private List<String> tipLines(int max) {
+		List<String> lines = new ArrayList<>();
+		String line = TIP[0]; // "TIP:" gets its own line
+		lines.add(line);
+		line = "";
+		for (int i = 1; i < TIP.length; i++) {
+			String next = line.isEmpty() ? TIP[i] : line + (line.endsWith("/") ? "" : " ") + TIP[i];
+			if (!line.isEmpty() && font.width(next) > max) {
+				lines.add(line);
+				next = TIP[i];
+			}
+			line = next;
+		}
+		lines.add(line);
+		return lines;
+	}
+
+	/** Big text left of the settings on the Blocks, Coins and Combo tabs, as big as fits. Clicking it opens Packs. */
+	private void drawTip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		tipBox = null;
+		if (!cfg.showHint || page != BLOCKS && page != FUN && page != COMBO) return;
+		int space = left - 16, top = 32, bottom = height - 32;
+		int longest = 0;
+		for (String w : TIP) longest = Math.max(longest, font.width(w));
+		for (float scale = 3f; scale >= 1f; scale -= 0.25f) {
+			if (longest * scale > space) continue;
+			List<String> lines = tipLines((int) (space / scale));
+			int step = font.lineHeight + 2, h = Math.round(lines.size() * step * scale);
+			if (h > bottom - top) continue;
+			int w = 0;
+			for (String l : lines) w = Math.max(w, font.width(l));
+			w = Math.round(w * scale);
+			int x = Math.max(6, (left - 6 - w) / 2), y = top + (bottom - top - h) / 2;
+			tipBox = new int[] {x, y, w, h};
+			boolean hover = inTip(mouseX, mouseY);
+			g.pose().pushMatrix();
+			g.pose().translate(x, y);
+			g.pose().scale(scale, scale);
+			for (int i = 0; i < lines.size(); i++) {
+				g.text(font, lines.get(i), 0, i * step, i == 0 ? GOLD : hover ? PACK_COLOR : WHITE, true);
+			}
+			g.pose().popMatrix();
+			return;
+		}
+	}
+
+	private boolean inTip(double x, double y) {
+		return tipBox != null && x >= tipBox[0] && y >= tipBox[1] && x < tipBox[0] + tipBox[2] && y < tipBox[1] + tipBox[3];
+	}
+
+	/** For tests: the tip's box (or null) and the current tab. */
+	public int[] tipBox() {
+		return tipBox;
+	}
+
+	/** For tests: open the tab whose name has this in it. */
+	public void openTab(String name) {
+		for (int i = 0; i < TABS.length; i++) if (TABS[i].contains(name)) showPage(i);
+	}
+
+	public String tabName() {
+		return TABS[page];
 	}
 
 	private void showPage(int p) {
@@ -1144,6 +1533,10 @@ public final class GlassConfigScreen extends Screen {
 			open = null;
 			if (i >= 0) d.select(i);
 			// Clicking the dropdown's own button again just closes it; anything else is swallowed too.
+			return true;
+		}
+		if (e.button() == 0 && inTip(e.x(), e.y())) {
+			showPage(PACKS); // sound packs, pictures and rank icons
 			return true;
 		}
 		return super.mouseClicked(e, doubleClick);
@@ -1323,6 +1716,7 @@ public final class GlassConfigScreen extends Screen {
 			else g.text(font, (String) n[0], (int) n[2], ny, (int) n[1], true);
 		}
 		if (page == HELP) drawHelp(g);
+		drawTip(g, popup ? -1 : mouseX, popup ? -1 : mouseY);
 		if (maxScroll > 0) {
 			// Scrollbar for pages taller than the window.
 			int top = 30, bottom = height - 30, track = bottom - top;
@@ -1366,6 +1760,23 @@ public final class GlassConfigScreen extends Screen {
 			btn.setMessage(toggleLabel(label, v));
 		}).bounds(x, y, w, 20).tooltip(Tooltip.create(Component.literal(tip))).build();
 		return b;
+	}
+
+	private void tipped(IntSlider s, String tip) {
+		s.setTooltip(Tooltip.create(Component.literal(tip)));
+		addRenderableWidget(s);
+	}
+
+	/** For tests: labels too long for their button (they'd scroll). */
+	public String longLabels() {
+		StringBuilder sb = new StringBuilder();
+		for (var c : children()) {
+			if (c instanceof net.minecraft.client.gui.components.AbstractWidget w && !(c instanceof EditBox)
+					&& !(c instanceof BlockList) && font.width(w.getMessage()) > w.getWidth() - 4) {
+				sb.append(w.getMessage().getString()).append(" (").append(font.width(w.getMessage())).append("), ");
+			}
+		}
+		return sb.toString();
 	}
 
 	private static Component toggleLabel(String label, boolean on) {

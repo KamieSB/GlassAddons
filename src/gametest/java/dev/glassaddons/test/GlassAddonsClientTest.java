@@ -264,6 +264,10 @@ public class GlassAddonsClientTest implements FabricClientGameTest {
 				perfTest(ctx, world);
 				return;
 			}
+			if ("powder".equals(System.getenv("GLASS_TEST_ONLY"))) {
+				PowderTest.run(ctx, world);
+				return;
+			}
 			freshInstall(ctx);
 			// The block list: only allowed SkyBlock blocks, gemstones on.
 			String list = ctx.computeOnClient(mc -> {

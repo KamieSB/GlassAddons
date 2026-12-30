@@ -9,11 +9,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** "Custom break sound": swap the glass break sound near you for the chosen sound profile's break sound. */
+/** Swaps the sounds of gemstones breaking and treasure chests spawning for the mod's own. */
 @Mixin(SoundManager.class)
 public abstract class SoundManagerMixin {
 	@Inject(method = "play", at = @At("HEAD"), cancellable = true)
 	private void glassaddons$replaceGlassBreak(SoundInstance sound, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
-		if (PristineFx.replaceBreakSound(sound)) cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
+		if (dev.glassaddons.client.Powder.holdSpawnSound(sound) || PristineFx.replaceBreakSound(sound)) cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
 	}
 }

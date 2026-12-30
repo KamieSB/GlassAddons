@@ -36,7 +36,10 @@ public final class GlassConfig {
 		}
 	}
 
+	/** The whole mod (G). */
 	public boolean enabled = true;
+	/** Just the boxes and block counts; everything else has its own settings. */
+	public boolean highlights = true;
 	/** Percent, 0-100. */
 	public int fillOpacity = 10;
 	/** Percent, 0-100. */
@@ -106,7 +109,7 @@ public final class GlassConfig {
 	public int procPitchMode = 1;
 	/** Back-to-back: gemstones without a proc allowed between two procs before it resets (0 = strict). */
 	public int procPitchMisses = 0;
-	/** 0 Classic, 1 Arcade, 2 Chimes, 3 Casino. */
+	/** 0 Classic, 1 Arcade, 2 Chimes, 3 Casino, 4 Bricks, 5 Winter. */
 	public int funSoundProfile = 4;
 	/** Look preset: 0 Gems &amp; Coins, 1 Coin Rain, 2 Crystals, 3 Blocky (see PristineFx.LOOKS). */
 	public int funLook = 3;
@@ -120,6 +123,8 @@ public final class GlassConfig {
 	public int funGemOpacity = 90;
 	/** Replace the glass break sound near you with the sound profile's break sound. */
 	public boolean funBreakSound = true;
+	/** Never play Minecraft's own glass break sound. */
+	public boolean muteGlassBreak = false;
 	/** Custom sound pack (folder name in config/glassaddons/soundpacks), empty = built-in sounds. */
 	public String funSoundPack = "";
 	/** Combo sound pack; empty = the combo sound profile (or, on Match Fun, the Fun pack). */
@@ -128,6 +133,8 @@ public final class GlassConfig {
 	public String texturePack = "";
 	/** Custom pictures are shrunk to this many pixels (longest side). */
 	public int textureDetail = 16;
+	/** Your own rank pictures (folder in config/glassaddons/iconpacks), empty = letters. */
+	public String iconPack = "";
 	/** Smallest pristine proc seen (learned), 0 = unknown. */
 	public int pristineBase = 0;
 	/** Pristine tracker HUD. */
@@ -142,6 +149,10 @@ public final class GlassConfig {
 	public int[] procCounts = new int[6];
 	public int gemBreaks = 0;
 	public long procCoins = 0;
+	/** Gemstones broken by Gemstone Spread, how many of your breaks spread, and your breaks since that's counted. */
+	public int spreadGems = 0;
+	public int spreadProcs = 0;
+	public int spreadBreaks = 0;
 	/** Gemstone combo (Fun). */
 	public boolean comboEnabled = true;
 	/** Milestone every 25/50/75/100: index into ComboFx.STEPS. */
@@ -218,6 +229,103 @@ public final class GlassConfig {
 	public List<StyleSession> styleHistory = new ArrayList<>();
 	/** Learned real break time per block, as a ratio to the formula time (lag included). */
 	public java.util.Map<String, Double> styleLearned = new java.util.HashMap<>();
+	/** Treasure chests you dig up in the Crystal Hollows burst into coins and crystals when opened. */
+	public boolean chestBurst = true;
+	/** How a burst looks and sounds. Treasure chests have their own; procs use the fun* settings. */
+	public static final class BurstStyle {
+		public int look, coinStyle, coinHue, coinOpacity, coinSize, gemOpacity;
+		public boolean text, sounds;
+		public int textHue, textSize, textDuration, rainbow, rainbowSpeed, rainbowSpread;
+		public int volume, soundProfile;
+		public String soundPack;
+	}
+
+	/** Chest burst settings; missing (older config) = start as a copy of your pristine ones. */
+	public BurstStyle chestStyle;
+	private transient BurstStyle procStyle;
+
+	private void copyProcStyle(BurstStyle s) {
+		s.look = funLook;
+		s.coinStyle = funCoinStyle;
+		s.coinHue = funCoinHue;
+		s.coinOpacity = funCoinOpacity;
+		s.coinSize = funCoinSize;
+		s.gemOpacity = funGemOpacity;
+		s.text = funText;
+		s.textHue = funTextHue;
+		s.textSize = funTextSize;
+		s.textDuration = funTextDuration;
+		s.rainbow = funRainbow;
+		s.rainbowSpeed = funRainbowSpeed;
+		s.rainbowSpread = funRainbowSpread;
+		s.sounds = funSounds;
+		s.volume = funVolume;
+		s.soundProfile = funSoundProfile;
+		s.soundPack = funSoundPack;
+	}
+
+	/** Make chests look and sound like pristine procs again. */
+	public void copyProcsToChests() {
+		chestStyle = new BurstStyle();
+		copyProcStyle(chestStyle);
+	}
+
+	/** The settings a chest burst / a proc burst uses right now. */
+	public BurstStyle burstStyle(boolean chest) {
+		if (chest) {
+			if (chestStyle == null) copyProcsToChests();
+			return chestStyle;
+		}
+		if (procStyle == null) procStyle = new BurstStyle();
+		copyProcStyle(procStyle);
+		return procStyle;
+	}
+
+	/** Sound when a treasure chest spawns: 0 ours in the chests' sound style, 1 Hypixel's own, 2 none. */
+	public int chestSpawnSound = 0;
+	/** Hide highlights, block counts and the path while you're powder mining. */
+	public boolean powderNoHighlights = false;
+	/** Turn the gemstone combo and style meters off while powder mining. */
+	public boolean powderNoGemMeters = true;
+	/** Rough Mithril Powder popups above the mithril you break. */
+	public boolean mithrilPopups = true;
+	/** Percent. */
+	public int mithrilPopupSize = 100;
+	/** Our own sound when mithril breaks, instead of the normal one. */
+	public boolean mithrilSound = false;
+	/** Like funSoundProfile / funSoundPack, but for mithril. */
+	public int mithrilSoundProfile = 2;
+	public String mithrilSoundPack = "";
+	/** Percent. */
+	public int mithrilSoundVolume = 70;
+	public int mithrilSoundPitch = 100;
+	/** Blocks broken by Mining Spread make a sound too. */
+	public boolean mithrilSoundSpread = true;
+	/** Learned Mithril Powder: per point of block worth, plus a flat part per block (see Mithril), without 2x Powder. */
+	public float mithrilPerBase = 0;
+	public float mithrilPerBlock = 0;
+	/** Blocks that was learned from. */
+	public int mithrilLearned = 0;
+	/** The big TIP beside the settings. */
+	public boolean showHint = true;
+	/** Gemstone Powder buff in percent, typed in; -1 = detect it. */
+	public int powderBuff = -1;
+	/** 2x Powder event: 0 detect, 1 always on, 2 always off. */
+	public int powderEvent = 0;
+	/** During 2x Powder, the amount in chat is already doubled. */
+	public boolean powderChatDoubled = true;
+	/** Detected: Powder Buff perk percent (-1 = not seen yet), powder accessory percent, legendary Scatha level. */
+	public int powderPerk = -1;
+	public float powderAccessory = 0;
+	public int powderScatha = 0;
+	/** Hardstone combo (Crystal Hollows). */
+	public boolean powderCombo = true;
+	/** Seconds without breaking hard stone before it drops. */
+	public int powderComboTimeout = 8;
+	public int powderComboBest = 0;
+	public float powderX = 0.012f;
+	public float powderY = 0.24f;
+	public float powderScale = 1f;
 	public List<BlockEntry> blocks = new ArrayList<>();
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -230,6 +338,11 @@ public final class GlassConfig {
 	public static GlassConfig get() {
 		if (instance == null) instance = load();
 		return instance;
+	}
+
+	/** Whether the world is searched for blocks: highlights and the path both need that. */
+	public boolean searches() {
+		return enabled && (highlights || pathTarget != PathFinder.OFF);
 	}
 
 	private static GlassConfig load() {
@@ -295,7 +408,27 @@ public final class GlassConfig {
 		if (comboSoundPack == null) comboSoundPack = "";
 		if (texturePack == null) texturePack = "";
 		textureDetail = Math.clamp(textureDetail, 8, 32);
+		if (iconPack == null) iconPack = "";
+		powderBuff = Math.clamp(powderBuff, -1, 1000);
+		powderEvent = Math.clamp(powderEvent, 0, 2);
+		powderPerk = Math.clamp(powderPerk, -1, 200);
+		powderAccessory = Math.clamp(powderAccessory, 0f, 50f);
+		powderScatha = Math.clamp(powderScatha, 0, 100);
+		chestSpawnSound = Math.clamp(chestSpawnSound, 0, 2);
+		powderComboTimeout = Math.clamp(powderComboTimeout, 2, 30);
+		powderComboBest = Math.max(0, powderComboBest);
+		powderX = Math.clamp(powderX, 0f, 1f);
+		powderY = Math.clamp(powderY, 0f, 1f);
+		powderScale = Math.clamp(powderScale, 0.5f, 3f);
 		if (procCounts == null || procCounts.length != 6) procCounts = new int[6];
+		mithrilSoundProfile = Math.clamp(mithrilSoundProfile, 0, PristineFx.SOUND_PROFILES.length - 1);
+		if (mithrilSoundPack == null) mithrilSoundPack = "";
+		mithrilSoundVolume = Math.clamp(mithrilSoundVolume, 0, 100);
+		mithrilSoundPitch = Math.clamp(mithrilSoundPitch, 50, 200);
+		mithrilPopupSize = Math.clamp(mithrilPopupSize, 50, 250);
+		mithrilPerBase = Math.clamp(mithrilPerBase, 0f, 100f);
+		mithrilPerBlock = Math.clamp(mithrilPerBlock, 0f, 100f);
+		if (mithrilPerBase + mithrilPerBlock <= 0) mithrilLearned = 0;
 		trackerX = Math.clamp(trackerX, 0f, 1f);
 		trackerY = Math.clamp(trackerY, 0f, 1f);
 		trackerScale = Math.clamp(trackerScale, 0.5f, 3f);
@@ -319,6 +452,23 @@ public final class GlassConfig {
 		funRainbow = Math.clamp(funRainbow, 0, ComboFx.RAINBOW_MODES.length - 1);
 		funRainbowSpeed = Math.clamp(funRainbowSpeed, 10, 400);
 		funRainbowSpread = Math.clamp(funRainbowSpread, 0, 300);
+		if (chestStyle == null) copyProcsToChests();
+		BurstStyle cs = chestStyle;
+		cs.look = Math.clamp(cs.look, 0, PristineFx.LOOKS.length - 1);
+		cs.coinStyle = Math.clamp(cs.coinStyle, 0, PristineFx.COIN_STYLES.length - 1);
+		cs.coinHue = Math.floorMod(cs.coinHue, 360);
+		cs.coinOpacity = Math.clamp(cs.coinOpacity, 10, 100);
+		cs.coinSize = Math.clamp(cs.coinSize, 50, 200);
+		cs.gemOpacity = Math.clamp(cs.gemOpacity, 20, 100);
+		cs.textHue = Math.clamp(cs.textHue, 0, 360);
+		cs.textSize = Math.clamp(cs.textSize, 50, 250);
+		cs.textDuration = Math.clamp(cs.textDuration, 50, 300);
+		cs.rainbow = Math.clamp(cs.rainbow, 0, ComboFx.RAINBOW_MODES.length - 1);
+		cs.rainbowSpeed = Math.clamp(cs.rainbowSpeed, 10, 400);
+		cs.rainbowSpread = Math.clamp(cs.rainbowSpread, 0, 300);
+		cs.volume = Math.clamp(cs.volume, 0, 100);
+		cs.soundProfile = Math.clamp(cs.soundProfile, 0, PristineFx.SOUND_PROFILES.length - 1);
+		if (cs.soundPack == null) cs.soundPack = "";
 		// The path only leads to veins.
 		pathTarget = pathTarget >= PathFinder.VEINS ? PathFinder.VEINS : PathFinder.OFF;
 		boolean[] sb = new boolean[StyleFx.CATEGORIES.length];
@@ -349,6 +499,9 @@ public final class GlassConfig {
 	public void resetToDefaults() {
 		GlassConfig d = new GlassConfig();
 		enabled = d.enabled;
+		highlights = d.highlights;
+		d.copyProcsToChests();
+		chestStyle = d.chestStyle;
 		fillOpacity = d.fillOpacity;
 		outlineOpacity = d.outlineOpacity;
 		lineWidth = d.lineWidth;
@@ -394,6 +547,26 @@ public final class GlassConfig {
 		comboSoundPack = d.comboSoundPack;
 		texturePack = d.texturePack;
 		textureDetail = d.textureDetail;
+		muteGlassBreak = d.muteGlassBreak;
+		iconPack = d.iconPack;
+		chestBurst = d.chestBurst;
+		chestSpawnSound = d.chestSpawnSound;
+		powderBuff = d.powderBuff;
+		powderEvent = d.powderEvent;
+		powderChatDoubled = d.powderChatDoubled;
+		powderCombo = d.powderCombo;
+		powderNoHighlights = d.powderNoHighlights;
+		powderNoGemMeters = d.powderNoGemMeters;
+		mithrilPopups = d.mithrilPopups;
+		mithrilPopupSize = d.mithrilPopupSize;
+		mithrilSound = d.mithrilSound;
+		mithrilSoundProfile = d.mithrilSoundProfile;
+		mithrilSoundPack = d.mithrilSoundPack;
+		mithrilSoundVolume = d.mithrilSoundVolume;
+		mithrilSoundPitch = d.mithrilSoundPitch;
+		mithrilSoundSpread = d.mithrilSoundSpread;
+		showHint = d.showHint;
+		powderComboTimeout = d.powderComboTimeout;
 		comboEnabled = d.comboEnabled;
 		comboStep = d.comboStep;
 		comboTimeout = d.comboTimeout;

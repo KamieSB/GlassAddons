@@ -10,7 +10,17 @@ Preview: https://youtu.be/ePWdHVEzhrg
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft 26.3 and put [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder.
 2. Download `glass-addons-<version>.jar` from the Releases page and put it in your `mods` folder.
-3. In game, press **G** to toggle the highlights. All settings are in the mod's menu (Mod Menu, or its key binding).
+3. In game, press **G** to turn the whole mod on or off. All settings are in the mod's menu (Mod Menu, or its key binding).
+
+## What's in it
+
+- **Highlights** for gemstones and other mining blocks, with vein sizes. They have their own switch in the menu; everything else keeps working without them.
+- **Pristine procs** burst into coins and gems with their coin value, with sounds that grow with the proc.
+- **Gemstone combo** and a **style meter** that rates how cleanly you mine.
+- **Powder mining** (Crystal Hollows): treasure chests you dig up burst into coins and crystals with their Gemstone Powder on top. Your powder buff (detected, or typed in) and 2x Powder are taken into account, so rarer powder rolls get bigger bursts and sounds. Chests have their own look, text and sound settings, and a themed sound when one spawns. Plus a separate **hardstone combo** that counts your breaks and chests, and options to hide highlights and the gemstone meters while you powder mine.
+- **Mithril**: a small popup above each block with roughly how much Mithril Powder it gave (Mining Spread included), and optional break sounds. The estimate gets better while you mine if your powder total is visible (Powders in `/widget`).
+- **Proc tracker**: gemstones mined, how often each proc size and Gemstone Spread happen, and coins.
+- **Your own packs**: sounds, coin / gem pictures and rank icons (`.png`). Two example icon packs are put in `config/glassaddons/iconpacks` for you to copy.
 
 ## Build from source
 

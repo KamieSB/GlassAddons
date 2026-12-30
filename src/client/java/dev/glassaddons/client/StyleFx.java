@@ -330,7 +330,7 @@ public final class StyleFx {
 
 	private static boolean active() {
 		GlassConfig cfg = GlassConfig.get();
-		return cfg.enabled && cfg.styleEnabled;
+		return cfg.enabled && cfg.styleEnabled && !PowderCombo.hidesGemMeters();
 	}
 
 	private static long now() {
@@ -852,8 +852,7 @@ public final class StyleFx {
 
 	/** HUD callback. */
 	public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
-		GlassConfig cfg = GlassConfig.get();
-		if (!cfg.enabled || !cfg.styleEnabled) return;
+		if (!active()) return;
 		if (Minecraft.getInstance().gui.screen() instanceof TrackerEditScreen) return;
 		draw(g, false);
 	}
@@ -906,6 +905,8 @@ public final class StyleFx {
 		float pop = sinceRank < 0.22 ? (float) (1 + (0.22 - sinceRank) * 3.5) : 1f;
 		String letter = RANK_LETTER[r];
 		float big = letter.length() >= 5 ? 1.6f : letter.length() >= 3 ? 2.6f : 3.2f;
+		int iconW = CustomIcons.draw(g, "style", letter, 6, 1, 33, 62, pop, cfg.styleScale, fade);
+		if (iconW == 0) {
 		g.pose().pushMatrix();
 		g.pose().translate(10, 5);
 		g.pose().mul(new org.joml.Matrix3x2f(1, 0, -0.22f, 1, 0, 0));
@@ -914,7 +915,8 @@ public final class StyleFx {
 		g.text(font, letter, 1, 1, alpha(0xFF000000 | ((col & 0xFEFEFE) >> 1), fade), false);
 		g.text(font, letter, 0, 0, alpha(col, fade), false);
 		g.pose().popMatrix();
-		int lw = (int) (font.width(letter) * big) + 22;
+		}
+		int lw = iconW > 0 ? iconW + 11 : (int) (font.width(letter) * big) + 22;
 
 		// Rank word, italic.
 		String w = word(r).toUpperCase(Locale.ROOT) + "!";

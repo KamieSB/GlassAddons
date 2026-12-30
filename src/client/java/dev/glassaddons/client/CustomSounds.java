@@ -48,13 +48,14 @@ public final class CustomSounds {
 
 	/** Every file name a pack can use, with what it's for (shown in the menu and the README). */
 	public static final String[][] SLOTS = {
-			{"break", "breaking a gemstone (replaces the glass sound, needs Break sound ON)"},
+			{"break", "breaking a gemstone or mithril (replaces the normal sound, needs Custom break sound ON)"},
 			{"proc", "any PRISTINE! proc that has no file of its own size"},
 			{"proc1", "1x PRISTINE! proc"},
 			{"proc2", "2x proc"},
 			{"proc3", "3x proc"},
 			{"proc4", "4x proc"},
 			{"proc5", "5x+ proc"},
+			{"chest_found", "a treasure chest spawns in the Crystal Hollows (replaces Hypixel's sound)"},
 			{"combo_rankup", "combo meter rank goes up"},
 			{"combo_milestone", "combo milestone (every 25/50/75/100)"},
 			{"combo_250", "every 250 combo"},
@@ -79,6 +80,9 @@ public final class CustomSounds {
 
 	private record Pcm(byte[] data, AudioFormat format, double seconds) {}
 
+	/** The recordings behind the built-in Winter style (in the mod's jar; no folder can have this name). */
+	public static final String WINTER = "/winter";
+	private static volatile Pack winter;
 	private static volatile List<Pack> packs = List.of();
 	private static final Map<Path, Pcm> CACHE = new ConcurrentHashMap<>();
 	private static final Map<Path, String> ERRORS = new ConcurrentHashMap<>();
@@ -116,8 +120,16 @@ public final class CustomSounds {
 		packs = List.copyOf(found);
 		CACHE.clear();
 		ERRORS.clear();
+		try {
+			Path dir = FabricLoader.getInstance().getModContainer("glassaddons").flatMap(m -> m.findPath("glassaddons_sounds/Winter")).orElse(null);
+			if (dir != null) winter = scan(dir);
+		} catch (IOException e) {
+			GlassAddonsClient.LOGGER.warn("Could not read the Winter sounds", e);
+		}
+		preload(WINTER);
 		preload(GlassConfig.get().funSoundPack);
 		preload(GlassConfig.get().comboSoundPack);
+		preload(GlassConfig.get().mithrilSoundPack);
 	}
 
 	private static Pack scan(Path dir) throws IOException {
@@ -161,6 +173,7 @@ public final class CustomSounds {
 
 	public static Pack find(String name) {
 		if (name == null || name.isEmpty()) return null;
+		if (name.equals(WINTER)) return winter;
 		for (Pack p : packs) if (p.name().equals(name)) return p;
 		return null;
 	}
@@ -205,7 +218,7 @@ public final class CustomSounds {
 			if (files.isEmpty()) continue;
 			Path f = files.get(RANDOM.nextInt(files.size()));
 			lastSlot = slot;
-			float vol = volume * GlassConfig.get().funVolume / 100f;
+			float vol = volume * PristineFx.master();
 			Minecraft mc = Minecraft.getInstance();
 			if (mc.options != null) vol *= mc.options.getFinalSoundSourceVolume(SoundSource.MASTER);
 			if (vol <= 0.001f) return true;
@@ -226,6 +239,11 @@ public final class CustomSounds {
 		for (int i = 0; i < m; i++) c[i] = "proc" + (m - i);
 		c[m] = "proc";
 		return c;
+	}
+
+	/** Moments for a treasure chest spawning. */
+	public static String[] chestFoundChain() {
+		return new String[] {"chest_found", "combo_250", "combo_milestone"};
 	}
 
 	/** Moments for a combo sound level (see PristineFx.comboSound). */
@@ -412,6 +430,7 @@ public final class CustomSounds {
 		sb.append("\nSeveral files for one moment are picked at random: proc1.ogg, proc1_2.ogg, proc1 (3).mp3, ...\n");
 		sb.append("Missing proc sizes use the next smaller one (proc4 -> proc3 -> ... -> proc).\n");
 		sb.append("combo_1000 falls back to combo_250, then combo_milestone. combo_best falls back to combo_milestone.\n");
+			sb.append("chest_found falls back to combo_250, then combo_milestone.\n");
 		sb.append("Anything still missing plays the built-in sound style you had picked before.\n\n");
 		sb.append("Example:\n  soundpacks/\n    My Pack/\n      break.ogg\n      proc1.mp3\n      proc1_2.mp3\n");
 		sb.append("      proc5.wav\n      combo_milestone.ogg\n      combo_1000.mp3\n");

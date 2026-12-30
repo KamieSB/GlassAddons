@@ -56,6 +56,7 @@ public final class GlassAddonsClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		CustomSounds.reload();
 		CustomTextures.reload();
+		CustomIcons.reload();
 		KeyMapping.Category category = KeyMapping.Category.register(
 				Identifier.fromNamespaceAndPath("glassaddons", "main"));
 		toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
@@ -83,13 +84,24 @@ public final class GlassAddonsClient implements ClientModInitializer {
 				Identifier.fromNamespaceAndPath("glassaddons", "combo"), ComboFx::render);
 		net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
 				Identifier.fromNamespaceAndPath("glassaddons", "style"), StyleFx::render);
+		net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
+				Identifier.fromNamespaceAndPath("glassaddons", "hardstone_combo"), PowderCombo::render);
 		net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player, level, hand, pos, dir) -> {
-			if (level.isClientSide()) StyleFx.onAttack(pos, level.getBlockState(pos));
+			if (level.isClientSide()) {
+				StyleFx.onAttack(pos, level.getBlockState(pos));
+				PowderCombo.onTarget(pos);
+				Mithril.onTarget(pos);
+			}
+			return net.minecraft.world.InteractionResult.PASS;
+		});
+		net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+			if (level.isClientSide()) Powder.onClick(hit.getBlockPos());
 			return net.minecraft.world.InteractionResult.PASS;
 		});
 		ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> {
 			PristineFx.onBlockBroken(pos);
 			StyleFx.onBroken(pos);
+			PowderCombo.onBroken(pos, state);
 			if (GlassConfig.get().enabled) ProcTracker.onBlockBroken(pos, state);
 			onPlayerMined(pos, state);
 		});
@@ -107,17 +119,40 @@ public final class GlassAddonsClient implements ClientModInitializer {
 					return false;
 				});
 		net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-			if (!overlay) PristineFx.onMessage(message);
+			if (overlay) return;
+			Powder.onChat(message);
+			PristineFx.onMessage(message);
+		});
+		// Other mods may hide the chest reward messages: they still count.
+		net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME_CANCELED.register((message, overlay) -> {
+			if (!overlay) Powder.onChat(message);
 		});
 		LevelRenderEvents.END_EXTRACTION.register(ctx -> drawHighlights(ctx.levelRenderer(),
 				ctx.levelState().cameraRenderState.cullFrustum, ctx.camera()));
 	}
 
-	/** Turn highlights on/off. Off drops every cache; on rescans the loaded chunks once. */
+	/** Turn the whole mod on/off (G). */
 	public static void setEnabled(boolean on) {
-		GlassConfig cfg = GlassConfig.get();
-		if (cfg.enabled == on) return;
-		cfg.enabled = on;
+		GlassConfig.get().enabled = on;
+		updateSearching();
+	}
+
+	/** Turn just the highlights on/off. */
+	public static void setHighlights(boolean on) {
+		GlassConfig.get().highlights = on;
+		updateSearching();
+		builtVersion = -1;
+	}
+
+	/** Whether the world is being searched for blocks; null = not started yet. */
+	private static Boolean searching;
+
+	/** After the mod, highlights or the path were switched: off drops every cache, on rescans the loaded chunks once. */
+	private static void updateSearching() {
+		boolean on = GlassConfig.get().searches();
+		if (searching == null) searching = on;
+		if (searching == on) return;
+		searching = on;
 		if (on) {
 			forgetReached();
 			GlassTracker.rescanAll();
@@ -174,16 +209,18 @@ public final class GlassAddonsClient implements ClientModInitializer {
 	private static void drawHighlights(net.minecraft.client.renderer.LevelRenderer levelRenderer, Frustum frustum,
 			net.minecraft.client.Camera camera) {
 		GlassConfig cfg = GlassConfig.get();
-		if (!cfg.enabled || camera == null) return;
-		boolean path = PathFinder.pathLength() > 0;
-		boolean fun = PristineFx.hasActive();
-		if (boxes.length == 0 && labelBoxes.length == 0 && !path && !fun) return;
+		// Turned off (G): only effects tested from the menu.
+		if (camera == null || !cfg.enabled && !PristineFx.hasActive() && !Mithril.hasActive()) return;
+		boolean noHighlights = PowderCombo.hidesHighlights(), hide = noHighlights || !cfg.highlights;
+		boolean path = !noHighlights && PathFinder.pathLength() > 0;
+		boolean fun = PristineFx.hasActive(), mithril = Mithril.hasActive();
+		if ((hide || boxes.length == 0 && labelBoxes.length == 0) && !path && !fun && !mithril) return;
 		boolean cull = cfg.onlyInView && frustum != null;
 		Vec3 cam = camera.position();
 		AABB[] b = boxes;
 		int[] k = keys;
 		try (Gizmos.TemporaryCollection ignored = levelRenderer.collectPerFrameRenderThreadGizmos()) {
-			for (int i = 0; i < b.length; i++) {
+			for (int i = 0; i < b.length && !hide; i++) {
 				// Distance to the nearest point of the box, so a big wall you stand next to stays solid.
 				int level = fadeLevel(cfg, b[i].distanceToSqr(cam));
 				if (level == 0) continue;
@@ -191,9 +228,10 @@ public final class GlassAddonsClient implements ClientModInitializer {
 				GizmoStyle style = styleFor(k[i], level);
 				if (style != null) Gizmos.cuboid(b[i], style).setAlwaysOnTop();
 			}
-			if (cfg.showCounts) drawLabels(cfg, frustum, cull, camera);
+			if (cfg.showCounts && !hide) drawLabels(cfg, frustum, cull, camera);
 			if (path) PathFinder.draw();
 			if (fun) PristineFx.draw(camera);
+			if (mithril) Mithril.draw(camera);
 		}
 	}
 
@@ -252,27 +290,37 @@ public final class GlassAddonsClient implements ClientModInitializer {
 			cfg.save();
 			if (mc.player != null) {
 				mc.player.sendOverlayMessage(Component.literal("Glass Addons: "
-						+ (cfg.enabled ? "ON (" + GlassTracker.blockCount() + " blocks)" : "OFF")));
+						+ (!cfg.enabled ? "OFF" : cfg.highlights ? "ON (" + GlassTracker.blockCount() + " blocks)" : "ON (highlights off)")));
 			}
 		}
 
-		// Works even with highlights off (G): it's not a highlight.
+		updateSearching();
 		MineshaftMessage.tick(mc);
 		ContributorCosmetics.tick(mc);
 
-		// Turned off: do nothing at all (no cluster rebuilds, no sorting, nothing drawn).
+		// Turned off (G): nothing is shown, played or counted. Powder only keeps up with where you are and your buffs.
 		if (!GlassConfig.get().enabled) {
 			PathFinder.clear();
-			PristineFx.clear();
+			PristineFx.clearProcs();
 			ComboFx.clear();
 			StyleFx.clear();
+			PristineFx.tick(mc);
+			Powder.tick(mc);
+			PowderCombo.tick(mc);
+			Mithril.tick(mc);
 			return;
 		}
 		PristineFx.tick(mc);
 		ProcTracker.tick();
 		ComboFx.tick();
 		StyleFx.tick(mc);
-
+		Powder.tick(mc);
+		PowderCombo.tick(mc);
+		Mithril.tick(mc);
+		if (!GlassConfig.get().searches()) {
+			PathFinder.clear();
+			return;
+		}
 
 		tickCounter++;
 		worldTicks++;

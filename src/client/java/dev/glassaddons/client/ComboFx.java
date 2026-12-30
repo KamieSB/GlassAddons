@@ -207,7 +207,7 @@ public final class ComboFx {
 
 	private static boolean active() {
 		GlassConfig cfg = GlassConfig.get();
-		return cfg.enabled && cfg.comboEnabled;
+		return cfg.enabled && cfg.comboEnabled && !PowderCombo.hidesGemMeters();
 	}
 
 	private static void add(int amount, double styleGain) {
@@ -495,7 +495,7 @@ public final class ComboFx {
 		long nowNs = System.nanoTime();
 		double dt = lastFrame == 0 ? 0 : Math.min(0.05, (nowNs - lastFrame) / 1e9);
 		lastFrame = nowNs;
-		if (!cfg.enabled || !cfg.comboEnabled) return;
+		if (!active()) return;
 		long now = System.currentTimeMillis();
 		if (cfg.comboHud && !(mc.gui.screen() instanceof TrackerEditScreen)) drawMeter(g, false, now);
 		drawPopups(g, now, dt, !cfg.comboWorld);
@@ -564,14 +564,20 @@ public final class ComboFx {
 		float pop = sinceRank < 0.2 ? (float) (1 + (0.2 - sinceRank) * 3) : 1f;
 		String letter = RANK_LETTER[r];
 		float big = r == TOP_RANK ? 2.0f : 3.0f;
-		g.pose().pushMatrix();
-		g.pose().translate(8, 6);
-		g.pose().scale(big * pop, big * pop);
-		g.text(font, letter, 0, 0, alpha(col, fadeOut), true);
-		int letterW = font.width(letter);
-		g.pose().popMatrix();
+		int wordX;
+		int iconW = CustomIcons.draw(g, "combo", letter, 6, 2, 31, 80, pop, cfg.comboScale, fadeOut);
+		if (iconW > 0) {
+			wordX = 6 + iconW;
+		} else {
+			g.pose().pushMatrix();
+			g.pose().translate(8, 6);
+			g.pose().scale(big * pop, big * pop);
+			g.text(font, letter, 0, 0, alpha(col, fadeOut), true);
+			g.pose().popMatrix();
+			wordX = 8 + (int) (font.width(letter) * big) + 2;
+		}
 		if (!RANK_WORD[r].isEmpty()) {
-			g.text(font, RANK_WORD[r].toUpperCase(Locale.ROOT), 8 + (int) (letterW * big) + 2, 6 + (int) (8 * big) - 9,
+			g.text(font, RANK_WORD[r].toUpperCase(Locale.ROOT), wordX, 6 + (int) (8 * big) - 9,
 					alpha(col, fadeOut * 0.85), true);
 		}
 
@@ -674,12 +680,20 @@ public final class ComboFx {
 		String best = "best " + String.format(Locale.ROOT, "%,d", sample ? Math.max(cfg.comboBest, 412) : cfg.comboBest);
 		g.text(font, best, s[0] - 2 - font.width(best), 0, alpha(0xFF909090, fadeOut), true);
 
+		// Your own rank picture, on the right of the box.
+		double sinceRank = sample ? 1 : (now - rankChangedAt) / 1000.0;
+		float iconPop = sinceRank < 0.2 ? (float) (1 + (0.2 - sinceRank) * 3) : 1f;
+		int iconW = CustomIcons.width("combo", RANK_LETTER[r], 32, 50, cfg.comboScale);
+		if (iconW > 0) {
+			CustomIcons.draw(g, "combo", RANK_LETTER[r], s[0] - 3 - iconW, 14, 32, 50, iconPop, cfg.comboScale, fadeOut);
+		}
+
 		// The number: anchored bottom-left, pops on each hit; an echo swells out of it and fades.
 		String num = String.format(Locale.ROOT, "%,dx", shownCombo);
 		double since = sample ? 0.15 : (now - bumpAt) / 1000.0;
 		float base = 3.2f;
 		// Long numbers shrink so they stay in the box.
-		base = Math.min(base, (s[0] - 8f) / Math.max(1, font.width(num)));
+		base = Math.min(base, (s[0] - 8f - (iconW > 0 ? iconW + 3 : 0)) / Math.max(1, font.width(num)));
 		float popScale = since < 0.1 ? (float) (base * (1 + 0.2 * (1 - since / 0.1))) : base;
 		int baseY = s[1] - 5;
 		if (since < 0.4 && shownCombo > 0) {
@@ -962,7 +976,7 @@ public final class ComboFx {
 
 	/** Combo popups or shards to draw in the world. */
 	public static boolean hasWorld() {
-		if (!GlassConfig.get().comboWorld) return false;
+		if (!GlassConfig.get().comboWorld || PowderCombo.hidesGemMeters()) return false;
 		if (!WSHARDS.isEmpty()) return true;
 		for (Popup p : POPUPS) if (p.origin() != null) return true;
 		return false;
@@ -974,7 +988,7 @@ public final class ComboFx {
 		long nowNs = System.nanoTime();
 		double dt = lastWorldFrame == 0 ? 0 : Math.min(0.05, (nowNs - lastWorldFrame) / 1e9);
 		lastWorldFrame = nowNs;
-		if (!cfg.comboWorld || !cfg.comboEnabled) return;
+		if (!cfg.comboWorld || !cfg.comboEnabled || PowderCombo.hidesGemMeters()) return;
 		long now = System.currentTimeMillis();
 		double t = now / 1000.0;
 		net.minecraft.world.phys.Vec3 cam = camera.position();
